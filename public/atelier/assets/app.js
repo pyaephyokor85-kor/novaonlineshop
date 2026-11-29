@@ -106,7 +106,7 @@ if(trialMode){
    if(!response.ok||!receipt.ok||!receipt.orderNumber)throw Error(receipt.error||'Unable to confirm the order.');
    sessionStorage.removeItem(storageKey);
    cart=[];updateCart();
-   $('#checkout-body').innerHTML='<h3>Test order received</h3><p id="trial-number"></p><p id="trial-status"></p><a class="button button-dark" href="/admin">View in Admin →</a>';
+   $('#checkout-body').innerHTML='<h3>Test order received</h3><p id="trial-number"></p><p id="trial-status"></p><a class="button button-dark" href="/admin?atelier=1">View in Admin →</a>';
    $('#trial-number').textContent=receipt.orderNumber+' · '+money(receipt.total);
    $('#trial-status').textContent=receipt.notificationSent?'Telegram accepted this notification.':receipt.duplicate?'Existing order recovered.':'Order saved. Telegram delivery unconfirmed.';
  }catch(error){form.querySelector('.payment-note').textContent=error.message;btn.disabled=false;}

@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, SafeAreaView, Text, View, Pressable } from
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AdminConsole from './AdminConsole';
+import AtelierOrders from './AtelierOrders';
 import AdminLogin from './AdminLogin';
 
 const url = process.env.EXPO_PUBLIC_NOVA_PREVIEW_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '';
@@ -51,5 +52,6 @@ export default function AdminRoute() {
   if (Platform.OS !== 'web') return <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF7EF' }}><Text>Admin Preview is available on the web.</Text></SafeAreaView>;
   if (booting) return <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FBF7EF' }}><ActivityIndicator color="#946D25"/><Text style={{ color: '#746B60', marginTop: 10 }}>Checking staff session…</Text></SafeAreaView>;
   if (userId && !authorized) return <SafeAreaView style={{ flex: 1, padding: 28, backgroundColor: '#FBF7EF' }}><Text style={{ color: '#102B62', fontSize: 24 }}>NOVA Admin</Text><Text accessibilityRole="alert" style={{ marginTop: 20, color: '#9E3F35' }}>{checkingAccess || !accessError ? 'Admin ခွင့်ပြုချက် စစ်နေပါတယ်…' : accessError}</Text>{accessError ? <Pressable onPress={() => setRetry(n => n + 1)} style={{ padding: 16 }}><Text>ပြန်စစ်မယ်</Text></Pressable> : null}<Pressable onPress={signOut} style={{ padding: 16 }}><Text>Sign out / အကောင့်ပြောင်းမယ်</Text></Pressable></SafeAreaView>;
+  if(userId && authorized && client && new URLSearchParams(window.location.search).has('atelier')) return <AtelierOrders client={client}/>;
   return userId && authorized ? <AdminConsole authClient={client} onSignOut={signOut}/> : <AdminLogin onLogin={login}/>;
 }
