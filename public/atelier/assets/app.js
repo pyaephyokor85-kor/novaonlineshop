@@ -95,13 +95,14 @@ if(trialMode){
  form.querySelector('button[type=submit]').textContent='Place test order';};
  document.addEventListener('submit',async e=>{if(e.target.id!=='checkout-form')return;e.preventDefault();e.stopImmediatePropagation();
  const form=e.target,btn=form.querySelector('button[type=submit]');if(btn.disabled)return;
- if(cart.length!==1||cart[0].id!=='001'||cart[0].size!==30||cart[0].qty!==1){form.querySelector('.payment-note').textContent='This trial accepts one NV-001 30ml bottle. Update your bag to continue.';return;}
+ if(!cart.length)return;
+ const items=cart.map(line=>({product:{id:'NV-'+line.id},size:line.size+'ml',quantity:line.qty}));
  btn.disabled=true;
  try{
-   const storageKey='nova-atelier-pending-request';
+   const storageKey='nova-atelier-cart-request:'+JSON.stringify(items);
    let key=sessionStorage.getItem(storageKey);
    if(!key){key=crypto.randomUUID();sessionStorage.setItem(storageKey,key);}
-   const response=await fetch('/api/order-notification?atelierTrial=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:key,customerName:'TEST ORDER — NOVA Atelier',phone:'TEST ONLY',address:'TEST ORDER · Do not deliver · ပို့ဆောင်ရန်မလိုပါ',product:{id:'NV-001'},size:'30ml',quantity:1,paymentMethod:'COD'})});
+   const response=await fetch('/api/order-notification?atelierTrial=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:key,customerName:'TEST ORDER — NOVA Atelier',phone:'TEST ONLY',address:'TEST ORDER · Do not deliver · ပို့ဆောင်ရန်မလိုပါ',items,paymentMethod:'COD'})});
    const receipt=await response.json();
    if(!response.ok||!receipt.ok||!receipt.orderNumber)throw Error(receipt.error||'Unable to confirm the order.');
    sessionStorage.removeItem(storageKey);

@@ -15,8 +15,11 @@ export async function readAdmin(){
  }));
  let products=[];
  const inventory=await api('/api/admin/inventory?view=bottles').catch(()=>null);
- const variant=inventory?.variants?.find(v=>v.product_id==='NV-001'&&v.size==='30ml');
- if(variant)products=[{id:'001',sku:'NV-001-30',name:'Blue Essence',size:30,stock:variant.quantity,price:35000}];
+ const names=new Map(orders.flatMap(order=>order.nova_order_items.map(item=>[item.product_id,item.product_name])));
+ products=(inventory?.variants||[]).map(variant=>{
+   const size=parseInt(variant.size,10);
+   return {id:variant.product_id+'-'+size,sku:variant.product_id+'-'+size,name:names.get(variant.product_id)||variant.product_id,size,stock:variant.quantity,price:size===10?15000:35000};
+ });
  return {orders:items,products,customers:items.length?[{id:0,name:'TEST ORDER — NOVA Atelier',email:'—',city:'Preview',joined:items.at(-1).date}]:[]};
 }
 export async function markShipped(ids){
