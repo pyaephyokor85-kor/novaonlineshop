@@ -89,3 +89,27 @@ test('a clean recommendation can still produce exactly one correct card', async 
     assert.deepEqual(result.recommendations.map(item => item.id), ['NV-005']);
   });
 });
+
+test('real customer shorthand and mixed language open perfume knowledge, not the shopping prompt', async () => {
+  for (const message of [
+    'ရေမွှေးနဲ့ ပတ်သတ်ပီး သိသင့်တဲ့ knowledge shareပေးပါအုံး ဘရို',
+    'ရေမွှေး\nknoladge',
+    'ရေမွေးနဲ့ ပတ်သက်ပီး knowledge share ပေးပါဦး',
+    'perfume knowledge',
+  ]) {
+    const result = await ask(message);
+    assert.match(result.reply, /စစချင်းနမ်းပြီး မဆုံးဖြတ်|first spray/);
+    assert.doesNotMatch(result.reply, /ဘယ်လိုရနံ့မျိုး ရှာနေတာလဲ/);
+    assert.deepEqual(result.recommendations, []);
+    assert.equal(result.fallback, false);
+  }
+});
+
+test('specific intent and buying path still take precedence over a generic knowledge cue', async () => {
+  const lesson = await ask('ရေမွှေးနဲ့ ပတ်သက်ပြီး knowledge သိချင်တာ EDP နဲ့ EDT ဘာကွာလဲ');
+  assert.match(lesson.reply, /Eau de Parfum/);
+  await withModel('NV-005 Acqua Marine လေး စမ်းကြည့်ပါ။', ['NV-005'], async () => {
+    const result = await ask('ရေမွှေးအကြောင်း သိချင်တယ်။ NV-005 တစ်မျိုးတည်း ရွေးပေးပါ');
+    assert.deepEqual(result.recommendations.map(item => item.id), ['NV-005']);
+  });
+});

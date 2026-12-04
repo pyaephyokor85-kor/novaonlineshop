@@ -219,16 +219,21 @@ const perfumeLessons = [
   [/သိမ်းဆည်း|ဘယ်လိုသိမ်း|သိုလှောင်|stor(?:e|age)\b/i, 'ရေမွှေးပုလင်းကို အဖုံးပိတ်ပြီး နေရောင်တိုက်ရိုက်မထိတဲ့ အေးမြတဲ့ဗီရိုထဲ ထားပါ။ အပူချိန် မကြာခဏပြောင်းတဲ့နေရာကို ရှောင်ပါ။', 'Keep the bottle closed in a cool cupboard away from direct light and temperature swings.']
 ];
 
+// Match the words customers actually type, including mixed Burmese/English and common typos.
+const perfumeBasicsRequest = /\b(?:perfume|fragrance)\s+(?:basics|knowledge)\b|(?:ရေမွှေး|ရေမွေး)[\s\S]*(?:ဗဟုသုတ|အခြေခံ|သိသင့်|သိသင့်|knowledge|knoladge|knowladge|knowlege|သိထားသင့်)|(?:ရေမွှေး|ရေမွေး)(?:အကြောင်း|နဲ့ပတ်သ[ကတ]်)[\s\S]*(?:သိချင်|ပြောပြ|ရှင်းပြ|shareပေး)/iu;
+
 function perfumeKnowledgeReply(message) {
   if (lookup(message).ids.length || /NV[- ]?\d|ရွေး|ညွှန်း|အကြံပြု|ဝယ်|မှာချင်|ဈေး|စျေး|recommend|suggest|buy|price/i.test(message)) return null;
   // A specific question wins over a generic “about perfume” opening.
-  const topic = perfumeLessons.slice(1).find(([pattern]) => pattern.test(message)) ||
-    (/^(?:(?:ရေမွှေးအကြောင်း|ရေမွှေးဗဟုသုတ|ရေမွှေးနဲ့ပတ်သက်)[\s\S]*(?:အခြေခံ|သိချင်|သိသင့်|ပြောပြ|ရှင်းပြ)[\s\S]*|(?:tell me about )?(?:perfume|fragrance) basics)[။?！!\s]*$/iu.test(message)
-      ? perfumeLessons[0] : null);
-  if (!topic) return null;
-  const question = /ဘာလဲ|ဘာလည်း|ဘာကို|ဘာကွာ|ဘယ်လို|ရှင်းပြ|သိချင်|ဆိုတာ|သလဲ|နည်း|ကွာခြား|ပြောပြ|ချင်|သိသင့်|what|how|explain|difference|meaning|tell me|\?/i.test(message);
-  return question || message.trim().match(topic[0])?.[0].length === message.trim().length
-    ? topic[isBurmese(message) ? 1 : 2] : null;
+  const text = fold(message);
+  const compact = text.replace(/\s+/gu, '');
+  const topic = perfumeLessons.slice(1).find(([pattern]) => pattern.test(text) || (isBurmese(text) && pattern.test(compact)));
+  if (topic) {
+    const question = /ဘာလဲ|ဘာလည်း|ဘာကို|ဘာကွာ|ဘယ်လို|ရှင်းပြ|သိချင်|ဆိုတာ|သလဲ|နည်း|ကွာခြား|ပြောပြ|ချင်|သိသင့်|what|how|explain|difference|meaning|tell me|\?/i.test(text);
+    if (question || text.match(topic[0])?.[0].length === text.length) return topic[isBurmese(text) ? 1 : 2];
+  }
+  return (perfumeBasicsRequest.test(text) || (isBurmese(text) && perfumeBasicsRequest.test(compact)))
+    ? perfumeLessons[0][isBurmese(text) ? 1 : 2] : null;
 }
 
 function isReadableBurmeseReply(reply, { educational, wantsDetail }) {
