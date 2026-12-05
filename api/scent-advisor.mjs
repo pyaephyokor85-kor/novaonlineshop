@@ -1,6 +1,6 @@
 import catalogSource from '../data/nova-catalog.json' with { type: 'json' };
 import shopPricing from '../data/shop-pricing.json' with { type: 'json' };
-import { scentEducationReply } from '../lib/scent-education.mjs';
+import { scentEducationReply, scentConversationTopic, scentExamplesReply } from '../lib/scent-education.mjs';
 // Owner-confirmed policy applies equally to all 32 perfumes; scent data is unchanged.
 const catalog = catalogSource.map(product => ({ ...product, price: shopPricing.priceLabel }));
 
@@ -265,10 +265,26 @@ export default async function handler(req, res) {
     }
     const social = socialReply(message);
     if (social) return res.status(200).json({ reply: social, profile: safeProfile(body.profile), recommendations: [], fallback: false });
-    const lesson = scentEducationReply(message, normalizeConversation(body.history)) || perfumeKnowledgeReply(message);
+    const conversationHistory = normalizeConversation(body.history);
+    const topic = scentConversationTopic(message, conversationHistory);
+    if (topic?.type === 'examples') {
+      return res.status(200).json({ reply: scentExamplesReply(topic), profile: safeProfile(body.profile), recommendations: [], fallback: false });
+    }
+    if (topic?.type === 'catalog') {
+      // Only explicit structured scent facts qualify; a neighboring family isn't evidence.
+      const matches = rankCatalog(profile, [], message).filter(product =>
+        topic.pattern.test(fold([product.familyLabel, product.scentType, ...product.family, ...product.notes].join(' '))));
+      const count = /(?:တစ်|တ|၁|1)\s*(?:မျိုး|ခု)(?:တည်း|ထဲ)?/u.test(message) ? 1 : MAX_RECOMMENDATIONS;
+      const recommendations = matches.slice(0, count);
+      const reply = recommendations.length
+        ? topic.label + ' ဘက်ကဆို NOVA မှာ ' + recommendations.map(product => product.id + ' ' + product.name).join('၊ ') + ' ကို ကြည့်လို့ရပါတယ်။'
+        : topic.label + ' နံ့ပါတယ်လို့ သေချာပြောပေးနိုင်တဲ့ NOVA ရနံ့ မတွေ့သေးဘူးဗျ။' +
+           (topic.key === 'smoky' ? ' သစ်သားနံ့ပါတိုင်း ထင်းမီးခိုးနံ့ ပါတာမဟုတ်လို့ မတူတာကို အစားထိုး မညွှန်းချင်ဘူး။' : '');
+      return res.status(200).json({ reply, profile: safeProfile(body.profile), recommendations, fallback: false });
+    }
+    const lesson = scentEducationReply(message, conversationHistory) || perfumeKnowledgeReply(message);
     if (lesson) return res.status(200).json({ reply: lesson, profile: safeProfile(body.profile), recommendations: [], fallback: false });
     const purchaseHistory = normalizePurchases(body.purchaseHistory);
-    const conversationHistory = normalizeConversation(body.history);
     const candidates = rankCatalog(profile, purchaseHistory, message);
     const singlePick = /(?:တစ်|တ|၁|1)\s*(?:မျိုး|ခု)(?:တည်း|ထဲ)?|\b(?:pick one|choose one|just one|(?:one|single) (?:scent|fragrance|perfume|recommendation))\b/iu.test(message);
     const limit = singlePick ? 1 : MAX_RECOMMENDATIONS;

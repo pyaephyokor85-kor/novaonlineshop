@@ -66,3 +66,26 @@ test('scent glossary never intercepts an explicit recommendation, stock, price o
     assert.equal(scentEducationReply(message), null, message);
   }
 });
+
+test('screenshot: smoky explanation, types, and NOVA availability stay on topic', async () => {
+  const first = 'ကျတော့ အနံ့ကို မပြောပြတတ်ဘူး။ ထင်းမီးဖိုကို မီးငြိမ်းခါစ အနံ့လိုချင်တာ';
+  const intro = await ask(first);
+  const history = [{ from: 'user', text: first }, { from: 'nova', text: intro.reply }];
+  assert.match(intro.reply, /Smoky/);
+  const more = await ask('အဲ့အနံ့ smoky အနံ့ထဲကဘာရှိလည်းဗျ', history);
+  assert.match(more.reply, /ထင်းမီးခိုး.*အမွှေးတိုင်.*မီးသွေး/u);
+  assert.deepEqual(more.recommendations, []);
+  for (const query of ['NOVA မှာ smoky ပါတဲ့ရနံ့ရှိလား', 'NOVA မှာ အဲ့လိုမျိုးရှိလား']) {
+    const shop = await ask(query, history);
+    assert.match(shop.reply, /Smoky.*NOVA.*မတွေ့သေးဘူး/u);
+    assert.deepEqual(shop.recommendations, []);
+  }
+});
+
+test('catalog bridge recommends only documented scent matches and honors single pick', async () => {
+  const result = await ask('NOVA မှာ Woody ပါတဲ့ ရနံ့ရှိလား။ တစ်မျိုးတည်း ရွေးပေးပါ');
+  assert.equal(result.recommendations.length, 1);
+  assert.match(result.reply, /Woody/);
+  assert.match(result.recommendations[0].familyLabel, /woody/i);
+  assert.ok(result.reply.includes(result.recommendations[0].id));
+});
