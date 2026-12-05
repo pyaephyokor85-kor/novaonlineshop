@@ -112,3 +112,67 @@ test('combined naming and NOVA availability gives both answers, then remembers t
   assert.match(next.reply, /Smoky.*NOVA.*မတွေ့သေးဘူး/u);
   assert.deepEqual(next.recommendations, []);
 });
+
+import customerPhrases from './fixtures/nova-scent-customer-phrases.json' with { type: 'json' };
+import scentKnowledge from '../data/nova-scent-knowledge.my.json' with { type: 'json' };
+
+test('each documented scent has clue rules, a spoken definition, examples and an optional clarifier', () => {
+  assert.equal(new Set(scentKnowledge.map(entry => entry.id)).size, scentKnowledge.length);
+  assert.deepEqual(new Set(scentKnowledge.map(entry => entry.label)), new Set(customerPhrases.map(([,label]) => label)));
+  for (const entry of scentKnowledge) {
+    assert.ok(entry.matchPattern && entry.catalogPattern && entry.definition.length > 20);
+    assert.ok(entry.examples.length >= 2);
+    assert.match(entry.question, /\?$/u);
+  }
+});
+
+for (const [message, label] of customerPhrases) {
+  test('Burmese customer phrase resolves to ' + label + ': ' + message, async () => {
+    const result = await ask(message);
+    assert.ok(result.reply.includes(label), result.reply);
+    assert.doesNotMatch(result.reply, /ဘယ်လိုရနံ့မျိုး ရှာနေတာ|^NV-|catalog|verified/iu);
+    assert.deepEqual(result.recommendations, []);
+  });
+}
+
+test('Leather follow-up keeps the same topic through examples and a store question', async () => {
+  const history = [];
+  for (const [message, expected] of [
+    ['သားရေအိတ်အသစ် နံ့ကို ကြိုက်တယ်', /Leather.*ဘက်/su],
+    ['ဥပမာလေး ပြောပြပါ', /Leather.*suede/su],
+    ['NOVA မှာ ဒီလိုမျိုး ရှိလား', /Leather.*NOVA.*မတွေ့သေးဘူး/su],
+  ]) {
+    const result = await ask(message, history);
+    assert.match(result.reply, expected);
+    assert.deepEqual(result.recommendations, []);
+    history.push({ from: 'user', text: message }, { from: 'nova', text: result.reply });
+  }
+});
+
+test('contrast answers both terms, preference does not present a rejected term as a match', async () => {
+  const contrast = await ask('Woody နဲ့ Smoky ဘာကွာလဲဗျ');
+  assert.match(contrast.reply, /Woody.*ခဲတံ.*Smoky.*မီးခိုး/su);
+  const prefers = await ask('ချိုချိုလေးတော့ မကြိုက်ဘူး။ ခဲတံချွန်ပြီးစနံ့ ကြိုက်တယ်');
+  assert.doesNotMatch(prefers.reply, /Sweet|ရောနေတာ/u);
+  assert.match(prefers.reply, /Woody/u);
+  const soap = await ask('lather ဆိုတာ ဆပ်ပြာမြှုပ်လို အနံ့လား');
+  assert.match(soap.reply, /Soapy/u);
+  assert.doesNotMatch(soap.reply, /Leather/u);
+});
+
+test('unknown naming asks one relevant question without inventing a label or switching to shopping', async () => {
+  const result = await ask('အရင်ကျောင်းက ခေါင်းလောင်းနားမှာ ရတဲ့အနံ့ကို ဘာလို့ခေါ်လဲ');
+  assert.match(result.reply, /ဘာအနံ့နဲ့ အနီးဆုံးလဲ/);
+  assert.equal((result.reply.match(/\?/g) || []).length, 1);
+  assert.deepEqual(result.recommendations, []);
+});
+
+test('bare store follow-ups remember Woody, but do not reuse a stale topic after a different question', async () => {
+  const first = { from: 'user', text: 'ခဲတံချွန်နံ့ကို ဘာအနံလို့ခေါ်လဲ' };
+  const next = await ask('NOVA မှာ ရှိလား', [first]);
+  assert.ok(next.recommendations.length >= 1);
+  assert.ok(next.recommendations.every(p => /woody/i.test(p.familyLabel) || p.family.includes('woody') || p.notes.includes('woody')));
+  const stale = await ask('NOVA မှာ ရှိလား', [first, { from:'user', text:'ပို့ခ ဘယ်လောက်လဲ' }]);
+  assert.doesNotMatch(stale.reply, /Woody/iu);
+  assert.deepEqual(stale.recommendations, []);
+});

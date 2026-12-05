@@ -1,6 +1,6 @@
 import catalogSource from '../data/nova-catalog.json' with { type: 'json' };
 import shopPricing from '../data/shop-pricing.json' with { type: 'json' };
-import { scentEducationReply, scentConversationTopic, scentExamplesReply } from '../lib/scent-education.mjs';
+import { scentEducationReply, scentConversationTopic, scentExamplesReply, scentTrainingContext } from '../lib/scent-education.mjs';
 // Owner-confirmed policy applies equally to all 32 perfumes; scent data is unchanged.
 const catalog = catalogSource.map(product => ({ ...product, price: shopPricing.priceLabel }));
 
@@ -266,7 +266,7 @@ export default async function handler(req, res) {
     const social = socialReply(message);
     if (social) return res.status(200).json({ reply: social, profile: safeProfile(body.profile), recommendations: [], fallback: false });
     const conversationHistory = normalizeConversation(body.history);
-    const topic = scentConversationTopic(message, conversationHistory);
+    const topic = lookup(message).ids.length ? null : scentConversationTopic(message, conversationHistory);
     if (topic?.type === 'examples' || topic?.type === 'naming') {
       return res.status(200).json({ reply: topic.type === 'naming' ? topic.reply : scentExamplesReply(topic), profile: safeProfile(body.profile), recommendations: [], fallback: false });
     }
@@ -328,6 +328,12 @@ Use bioMyanmar and other available details. Do NOT invent notes, ingredients, st
 When recommending a scent in Burmese, explain the choice in plain spoken Burmese using verified catalog details. Example tone: “ရုံးတက်ဖို့ဆို ဒီရနံ့လေး ရွေးပေးချင်တယ်။ လတ်ဆတ်ပြီး သစ်သားနံ့လေးပါတာ ကြိုက်ရင် အဆင်ပြေမယ်။” Adapt the reason to the selected scent. Use only Burmese and familiar English product or note names in a Burmese reply. Start with the pick; then give one concrete scent detail. One or two short sentences are enough for one pick. Skip abstract praise, literal translations, long endings and sales slogans. Read each sentence as spoken Burmese before answering.
 Example for a Burmese perfume knowledge question: “ရေမွှေးကို စစချင်းနမ်းပြီး မဆုံးဖြတ်လိုက်နဲ့နော်။ လက်ကောက်ဝတ်မှာ နည်းနည်းဆွတ်ပြီး ခဏကြာမှ ပြန်နမ်းကြည့်ရင် နောက်ဆုံးကျန်တဲ့အနံ့ကို ပိုသိရတယ်။” Use these examples for tone, not as templates for unrelated questions.
 Example for a known fresh citrus scent: “ရုံးတက်ဖို့ဆို NV-005 Acqua Marine လေး စမ်းကြည့်ပါ။ သံပရာနံ့လေးနဲ့ လတ်ဆတ်တော့ နေ့တိုင်းဆွတ်ရတာ ပေါ့ပါးတယ်။” Use the example only for tone; choose the product from the actual request.
+Use these teaching examples for response style, not as scripts or product facts:
+Customer: “ခဲတံချွန်ပြီးစနံ့ကို ကြိုက်တယ်” → “Woody ဘက်နဲ့ နီးတယ်နော်။ ခဲတံလို သစ်သားခြောက်နံ့ကို ပိုကြိုက်လား၊ စန္ဒကူးလို နူးနွေးတာကို ပိုကြိုက်လား?”
+Customer: “စံပယ်လို မွှေးပြီး ချိုတာ” → name the likely Floral Sweet style, and distinguish floral sweetness from dessert-like sweetness without starting checkout.
+Customer: “NOVA မှာ အဲ့လိုမျိုးရှိလား” → keep the last clear scent in this chat, then use documented NOVA scent facts only; if no match, say you can't confirm it rather than switching to a generic question.
+General fragrance references for this question (never evidence for any NOVA SKU):
+${scentTrainingContext(message, conversationHistory) || 'No clear known scent label. If the customer is describing an unfamiliar smell, ask one short question about the closest everyday smell rather than guessing.'}
 ${singlePick ? 'The customer wants one pick. Return exactly one eligible ID and discuss only that scent. Do not append alternatives.' : ''}
 Current preference profile: ${JSON.stringify(profile)}
 Explicit lookup IDs: ${JSON.stringify(lookup(message).ids)}
