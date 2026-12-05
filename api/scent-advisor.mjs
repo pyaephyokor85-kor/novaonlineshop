@@ -267,8 +267,8 @@ export default async function handler(req, res) {
     if (social) return res.status(200).json({ reply: social, profile: safeProfile(body.profile), recommendations: [], fallback: false });
     const conversationHistory = normalizeConversation(body.history);
     const topic = scentConversationTopic(message, conversationHistory);
-    if (topic?.type === 'examples') {
-      return res.status(200).json({ reply: scentExamplesReply(topic), profile: safeProfile(body.profile), recommendations: [], fallback: false });
+    if (topic?.type === 'examples' || topic?.type === 'naming') {
+      return res.status(200).json({ reply: topic.type === 'naming' ? topic.reply : scentExamplesReply(topic), profile: safeProfile(body.profile), recommendations: [], fallback: false });
     }
     if (topic?.type === 'catalog') {
       // Only explicit structured scent facts qualify; a neighboring family isn't evidence.
@@ -280,7 +280,7 @@ export default async function handler(req, res) {
         ? topic.label + ' ဘက်ကဆို NOVA မှာ ' + recommendations.map(product => product.id + ' ' + product.name).join('၊ ') + ' ကို ကြည့်လို့ရပါတယ်။'
         : topic.label + ' နံ့ပါတယ်လို့ သေချာပြောပေးနိုင်တဲ့ NOVA ရနံ့ မတွေ့သေးဘူးဗျ။' +
            (topic.key === 'smoky' ? ' သစ်သားနံ့ပါတိုင်း ထင်းမီးခိုးနံ့ ပါတာမဟုတ်လို့ မတူတာကို အစားထိုး မညွှန်းချင်ဘူး။' : '');
-      return res.status(200).json({ reply, profile: safeProfile(body.profile), recommendations, fallback: false });
+      return res.status(200).json({ reply: [topic.introduction, reply].filter(Boolean).join('\n\n'), profile: safeProfile(body.profile), recommendations, fallback: false });
     }
     const lesson = scentEducationReply(message, conversationHistory) || perfumeKnowledgeReply(message);
     if (lesson) return res.status(200).json({ reply: lesson, profile: safeProfile(body.profile), recommendations: [], fallback: false });

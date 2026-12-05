@@ -89,3 +89,26 @@ test('catalog bridge recommends only documented scent matches and honors single 
   assert.match(result.recommendations[0].familyLabel, /woody/i);
   assert.ok(result.reply.includes(result.recommendations[0].id));
 });
+
+test('screenshot: asking whether the extinguished firewood smell exists and what it is called answers Smoky', async () => {
+  for (const question of [
+    'ထင်းမီးဖိုမီးငြိမ်းထားတဲ့အနံမျိုးရှိလား ဘာအနံလို့ခေါ်လည်း',
+    'ထင်း မီးဖို မီးငြိမ်းထားတဲ့ အနံ့မျိုး ရှိလား။ ဘာအနံ့လို့ ခေါ်လဲ။',
+    'မီးဖို ငြိမ်းပြီးကျန်တဲ့နံ့ကို ဘယ်လိုခေါ်လဲ',
+  ]) {
+    const result = await ask(question);
+    assert.match(result.reply, /မီးခိုးနံ့.*Smoky လို့ ခေါ်/u);
+    assert.doesNotMatch(result.reply, /ရှာနေတာ|မတွေ့သေး/u);
+    assert.deepEqual(result.recommendations, []);
+  }
+});
+
+test('combined naming and NOVA availability gives both answers, then remembers the topic', async () => {
+  const message = 'NOVA မှာ ထင်းမီးဖိုငြိမ်းထားတဲ့ အနံ့မျိုးရှိလား။ ဘာအနံလို့ခေါ်လဲ။';
+  const result = await ask(message);
+  assert.match(result.reply, /Smoky လို့ ခေါ်/u);
+  assert.match(result.reply, /NOVA.*မတွေ့သေးဘူး/u);
+  const next = await ask('NOVA မှာ အဲ့လိုမျိုးရှိလား', [{ from: 'user', text: message }, { from: 'nova', text: result.reply }]);
+  assert.match(next.reply, /Smoky.*NOVA.*မတွေ့သေးဘူး/u);
+  assert.deepEqual(next.recommendations, []);
+});
