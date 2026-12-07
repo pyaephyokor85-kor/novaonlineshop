@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- The shop is a single-page app: every scent lives on this one URL.
+       There are no separate product pages to list yet (checked 2026-12-07).
+       Add real product URLs here if/when the site gets per-scent pages. -->
+  <url>
+    <loc>https://novaonlineshop.vercel.app/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
