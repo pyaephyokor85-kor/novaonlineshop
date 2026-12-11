@@ -225,7 +225,34 @@ function EmptyScents({ reset }: { reset: () => void }) {
   return <View style={s.emptyScents}><Text style={s.emptyTitle}>ရနံ့ မတွေ့သေးပါ</Text><Text style={s.emptyCopy}>Search နဲ့ Category ကို ပြောင်းရွေးပါ။ Saved စာရင်းအတွက် ရနံ့ပေါ်က Heart ကို နှိပ်ထားနိုင်ပါတယ်။</Text><Pressable accessibilityRole="button" onPress={reset} style={s.emptyReset}><Text style={s.emptyResetText}>ရနံ့အားလုံး ပြန်ကြည့်မယ်</Text></Pressable></View>;
 }
 type CollectionState = { query: string; category: string; savedOnly: boolean };
-function Home({ go, pick, collection, setCollection, ask, onApply }: { go: (t: Tab) => void; pick: (p: Product) => void; collection: CollectionState; setCollection: (state: CollectionState) => void; ask: (prompt: string) => void; onApply: () => void }) {
+const promotionPath = '/promo/new-year';
+function PromotionBanner({ open }: { open: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="နှစ်ကူးလက်ဆောင် အော်ဒါမှာယူမယ်" onPress={open} style={s.showcaseCard}>
+    <Image source={require('./assets/new-year-gift.jpg')} resizeMode="contain" style={{ width: '100%', aspectRatio: 16 / 9 }} />
+    <View style={{ position: 'absolute', bottom: 6, left: 12, backgroundColor: '#F4CE73', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 }}>
+      <Text style={{ color: '#102B62', fontWeight: 'bold' }}>လက်ဆောင်နဲ့ မှာယူမယ် →</Text>
+    </View>
+  </Pressable>;
+}
+
+function PromotionOrder({ close }: { close: () => void }) {
+  const [choice, setChoice] = useState<Product | null>(null);
+  const [query, setQuery] = useState('');
+  if (choice) return <Detail p={choice} promotion close={() => setChoice(null)} />;
+  const options = products.filter(p => (p.id + ' ' + p.name).toLowerCase().includes(query.trim().toLowerCase()));
+  return <SafeAreaView style={s.detail}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
+    <Pressable accessibilityRole="button" onPress={close}><Text style={s.back}>‹ ဆိုင်သို့ ပြန်သွားရန်</Text></Pressable>
+    <Text style={s.detailTitle}>နှစ်ကူးလက်ဆောင် မှာယူရန်</Text>
+    <Text style={s.detailDescription}>10ml တစ်ပုလင်းဝယ်ရင် 2ml နှစ်ပုလင်း လက်ဆောင်။ မှာယူမယ့် 10ml ရနံ့ကို ရွေးပါ။</Text>
+    <ScentSearch value={query} onChange={setQuery} />
+    {options.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => setChoice(p)} style={{ padding: 14, marginTop: 6, borderRadius: 12, backgroundColor: '#FFFDF9' }}>
+      <Text style={{ fontWeight: 'bold', color: '#102B62' }}>{p.id} · {p.name} →</Text><Text>{p.family}</Text>
+    </Pressable>)}
+    {!options.length && <Text style={s.detailDescription}>ရနံ့အမည် သို့မဟုတ် NV code ဖြင့် ပြန်ရှာပါ။</Text>}
+  </ScrollView></SafeAreaView>;
+}
+
+function Home({ go, pick, collection, setCollection, ask, onApply, openPromotion }: { openPromotion: () => void; go: (t: Tab) => void; pick: (p: Product) => void; collection: CollectionState; setCollection: (state: CollectionState) => void; ask: (prompt: string) => void; onApply: () => void }) {
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.2;
   const favorites = useFavorites();
@@ -242,6 +269,7 @@ function Home({ go, pick, collection, setCollection, ask, onApply }: { go: (t: T
       <View style={s.brandRow}><View style={{ width: 44 }} /><Image source={require('./assets/nova-logo-authentic.png')} style={s.brandLogo} resizeMode="contain" accessibilityLabel="NOVA Inspired Perfume" /><Pressable accessibilityRole="button" accessibilityLabel="Open your NOVA account" onPress={() => go('profile')} style={s.brandAccount}><ShopIcon name="profile" size={23} color="#E8C977" /></Pressable></View>
       <ScentSearch dark value={collection.query} onChange={query => setCollection({ ...collection, query, category: query ? 'All' : collection.category })} onSubmit={() => go('discover')} />
     </View>
+    <PromotionBanner open={openPromotion} />
     <LiveShowcase go={go} />
     <View style={s.homeContent}>
       <View style={[s.adviserCard, stack && s.adviserCardStack]}>
@@ -443,14 +471,14 @@ function AuthScreen({ onAuth }: { onAuth: (session: string) => void }) {
   };
   return <SafeAreaView className="flex-1 bg-nova-cream"><ScrollView contentContainerClassName="items-center px-7 pb-12 pt-14" showsVerticalScrollIndicator={false}><View className="h-16 w-16 items-center justify-center rounded-full bg-nova-ink shadow-lg"><Text className="text-3xl font-bold text-nova-gold">N</Text></View><Text className="mt-4 text-lg font-bold tracking-[6px] text-nova-ink">NOVA</Text><Text className="mt-2 text-center text-[15px] text-nova-clay">A more personal way to wear fragrance.</Text><View className="mt-9 w-full rounded-[24px] border border-[#EFE7DD] bg-nova-paper p-6 shadow-xl"><Text className="text-[25px] font-semibold text-nova-ink">{mode === 'login' ? 'Welcome back.' : 'Create your scent space.'}</Text><Text className="mt-2 text-sm leading-5 text-nova-muted">{mode === 'login' ? 'Continue your fragrance journey.' : 'Your preferences will shape every recommendation.'}</Text><TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#A39A91" keyboardType="email-address" autoCapitalize="none" className="mt-5 rounded-xl bg-[#F3EEE7] px-4 py-3.5 text-[15px] text-nova-ink"/><TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#A39A91" secureTextEntry className="mt-2 rounded-xl bg-[#F3EEE7] px-4 py-3.5 text-[15px] text-nova-ink"/><Pressable onPress={submit} disabled={submitting} className="mt-4 items-center rounded-xl bg-nova-ink py-4 active:opacity-80"><Text className="text-[15px] font-bold text-[#F7EEE3]">{submitting ? 'Please wait…' : mode === 'login' ? 'Log in  →' : 'Create account  →'}</Text></Pressable><View className="mt-5 flex-row justify-center"><Text className="text-sm text-nova-muted">{mode === 'login' ? 'New to NOVA?' : 'Already have an account?'}</Text><Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')}><Text className="text-sm font-bold text-nova-clay">{mode === 'login' ? ' Create account' : ' Log in'}</Text></Pressable></View></View>{error ? <Text className="mt-4 text-center text-[13px] leading-4 text-[#A35F4B]">{error}</Text> : null}<Pressable onPress={continueGuest}><Text className="mt-6 text-[15px] font-bold text-nova-clay">Continue as guest for now</Text></Pressable><Text className="mt-3 text-center text-[12px] text-[#B3ABA2]">Guest preferences stay on this device. Signed-in profiles sync when configured.</Text><AdminAccess /></ScrollView></SafeAreaView>;
 }
-function Detail({ p, close }: { p: Product; close: () => void }) {
+function Detail({ p, close, promotion = false }: { p: Product; close: () => void; promotion?: boolean }) {
   const media = useStorefrontMedia();
   const content = media?.find(row => row.kind === 'product' && row.id === p.id);
   // Empty text means explicitly removed; null/absent retains the catalog copy.
   const scentDescription = content?.scent_description ?? p.bioMyanmar ?? p.family;
   const [name, setName] = useState(''); const [phone, setPhone] = useState('');
   const [address, setAddress] = useState(''); const [quantity, setQuantity] = useState('1');
-  const [size, setSize] = useState<BottleSize | null>(null);
+  const [size, setSize] = useState<BottleSize | null>(promotion ? '10ml' : null);
   const [sending, setSending] = useState(false); const sendingRef = useRef(false);
   const [orderStatus, setOrderStatus] = useState('');
   const [discountOffer, setDiscountOffer] = useState({ enabled: false, percent: 0 });
@@ -476,7 +504,7 @@ function Detail({ p, close }: { p: Product; close: () => void }) {
     sendingRef.current = true; setSending(true);
     try {
       if (!idempotencyKeyRef.current) idempotencyKeyRef.current = `NOVA_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      const res = await fetch(apiEndpoint('/api/order-notification'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customerName: name.trim(), phone: phone.trim(), address: address.trim(), quantity: amount, size, paymentMethod: shopPricing.paymentMethod, idempotencyKey: idempotencyKeyRef.current, product: { id: p.id } }) });
+      const res = await fetch(apiEndpoint('/api/order-notification'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customerName: name.trim(), phone: phone.trim(), address: address.trim(), quantity: amount, size, promotion: promotion ? 'new-year' : undefined, paymentMethod: shopPricing.paymentMethod, idempotencyKey: idempotencyKeyRef.current, product: { id: p.id } }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.ok !== true) {
         setOrderStatus(res.status === 503 ? 'အော်ဒါလက်ခံစနစ် မချိတ်ဆက်ရသေးပါ။ အော်ဒါ မပို့ရသေးပါ။' : 'အော်ဒါပို့မှုကို အတည်မပြုနိုင်သေးပါ။ ချက်ချင်း ထပ်မပို့ဘဲ ဆိုင်နှင့် အတည်ပြုပေးပါ။');
@@ -488,7 +516,7 @@ function Detail({ p, close }: { p: Product; close: () => void }) {
         setOrderStatus(`Order ${data.orderNumber} received. Subtotal ${money(Number(data.subtotal))}.${discountText} COD total ${money(Number(data.total))}.${notificationText}`);
       } else setOrderStatus('အော်ဒါတောင်းဆိုချက် ပို့ပြီးပါပြီ။ COD — အိမ်ရောက်ငွေချေပါ။');
       idempotencyKeyRef.current = '';
-      setName(''); setPhone(''); setAddress(''); setQuantity('1'); setSize(null);
+      setName(''); setPhone(''); setAddress(''); setQuantity('1'); setSize(promotion ? '10ml' : null);
     } catch {
       setOrderStatus('ပို့မှုအခြေအနေကို အတည်မပြုနိုင်သေးပါ။ ထပ်မပို့ခင် ဆိုင်နှင့် စစ်ဆေးပေးပါ။');
     } finally { sendingRef.current = false; setSending(false); }
@@ -501,17 +529,20 @@ function Detail({ p, close }: { p: Product; close: () => void }) {
     <Text style={s.detailNotes}>{p.notes}</Text>{scentDescription ? <Text style={s.detailDescription}>{scentDescription}</Text> : null}
     <Text style={s.detailMeta}>{p.category} · {p.brand} · Inspired by {p.originalReference}</Text>
     <Text style={{ color: '#946D25', fontSize: 13, fontWeight: '700', marginTop: 26 }}>မှာယူရန် · {p.id} — {p.name}</Text>
+    {promotion ? <Text style={s.detailDescription}>နှစ်ကူးလက်ဆောင် · 10ml တစ်ပုလင်း + 2ml နှစ်ပုလင်း</Text> : <>
     <Text style={s.detailDescription}>ရေမွှေးအားလုံး {shopPricing.priceLabel} ပါ။</Text>
     <Text style={s.detailDescription}>အရွယ်အစား ရွေးပါ</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {(Object.keys(shopPricing.sizes) as BottleSize[]).map(option => <Pressable key={option} disabled={sending} accessibilityRole="radio" accessibilityState={{ checked: size === option }} accessibilityLabel={`Choose ${option}`} onPress={() => setSize(option)} style={[field, { minHeight: 44, backgroundColor: size === option ? '#E8C977' : '#FFFDF9' }]}><Text>{option} — {money(shopPricing.sizes[option])}</Text></Pressable>)}
     </View>
+    </>}
     <TextInput accessibilityLabel="Quantity" editable={!sending} value={quantity} onChangeText={setQuantity} placeholder="အရေအတွက် (1–99)" keyboardType="number-pad" maxLength={3} style={field} />
     <TextInput accessibilityLabel="Customer name" editable={!sending} value={name} onChangeText={setName} placeholder="မှာယူသူအမည်" autoComplete="name" maxLength={500} style={field} />
     <TextInput accessibilityLabel="Phone number" editable={!sending} value={phone} onChangeText={setPhone} placeholder="ဆက်သွယ်ရန် ဖုန်းနံပါတ်" autoComplete="tel" keyboardType="phone-pad" maxLength={500} style={field} />
     <TextInput accessibilityLabel="Delivery address" editable={!sending} value={address} onChangeText={setAddress} placeholder="ပို့ပေးရမယ့် လိပ်စာအပြည့်အစုံ" autoComplete="street-address" maxLength={500} multiline style={[field, { minHeight: 70, textAlignVertical: 'top' }]} />
     <View style={[field, { marginTop: 16 }]}>
       <Text>{p.id} — {p.name}</Text>
+      {promotion && validQuantity && <Text>လက်ဆောင် · 2ml × {2 * amount} · အခမဲ့</Text>}
       <Text style={{ marginTop: 8 }}>{size ? `${size} · ${money(unitPrice!)} × ${validQuantity ? amount : '—'}` : 'အရွယ်အစား ရွေးပေးပါ။'}</Text>
       <Text style={{ marginTop: 8 }}>ကုန်ပစ္စည်းစုစုပေါင်း: {total === null ? '—' : money(total)}</Text>
       {discountPercent > 0 && discountAmount !== null ? <Text style={{ marginTop: 6, color: '#355F3C' }}>လျှော့ဈေး ({discountPercent}%): −{money(discountAmount)}</Text> : null}
@@ -526,6 +557,15 @@ function StorefrontApp() {
   const [tab, setTab] = useState<Tab>('home');
   const [collection, setCollection] = useState<CollectionState>({ query: '', category: 'All', savedOnly: false });
   const [advisorPrompt, setAdvisorPrompt] = useState('');
+  const [promoOpen, setPromoOpen] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === promotionPath);
+  const openPromotion = () => {
+    if (Platform.OS === 'web') window.location.assign(promotionPath);
+    else setPromoOpen(true);
+  };
+  const closePromotion = () => {
+    if (Platform.OS === 'web') window.location.assign('/');
+    else setPromoOpen(false);
+  };
   const [samplesOpen, setSamplesOpen] = useState(false);
   const ask = (prompt: string) => { setAdvisorPrompt(prompt); setTab('advisor'); };
   const navigate = (next: Tab) => { if (next === 'advisor') setAdvisorPrompt(''); setTab(next); };
@@ -548,8 +588,9 @@ function StorefrontApp() {
     })();
     return () => { active = false; subscription?.unsubscribe(); };
   }, []);
+  if (promoOpen) return <PromotionOrder close={closePromotion} />;
   if (booting) return <SafeAreaView style={s.auth}><StatusBar style="dark" /></SafeAreaView>;
-  const screen = tab === 'home' ? <Home go={navigate} pick={setSelected} collection={collection} setCollection={setCollection} ask={ask} onApply={() => setSamplesOpen(true)} />
+  const screen = tab === 'home' ? <Home openPromotion={openPromotion} go={navigate} pick={setSelected} collection={collection} setCollection={setCollection} ask={ask} onApply={() => setSamplesOpen(true)} />
     : tab === 'discover' ? <Discover pick={setSelected} collection={collection} setCollection={setCollection} />
     : tab === 'advisor' ? <Advisor pick={setSelected} initialPrompt={advisorPrompt} />
     : !session ? <AuthScreen onAuth={setSession} /> : <Profile onSignOut={async () => { if (supabase) await supabase.auth.signOut(); await AsyncStorage.removeItem('@nova/local-session'); setTab('home'); setSelected(null); setSession(null); }} />;
