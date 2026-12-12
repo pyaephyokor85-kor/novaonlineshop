@@ -1,11 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- The shop is a single-page app: every scent lives on this one URL.
-       There are no separate product pages to list yet (checked 2026-12-07).
-       Add real product URLs here if/when the site gets per-scent pages. -->
-  <url>
-    <loc>https://novaonlineshop.vercel.app/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
+  <url><loc>https://novaonlineshop.vercel.app/</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-001</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-002</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-003</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-004</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-005</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-006</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-007</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-008</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-009</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-010</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-011</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-012</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-013</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-014</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-015</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-016</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-017</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-018</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-019</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-020</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-021</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-022</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-023</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-024</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-025</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-026</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-027</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-028</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-029</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-030</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-031</loc></url>
+  <url><loc>https://novaonlineshop.vercel.app/scent/NV-032</loc></url>
 </urlset>
