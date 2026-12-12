@@ -13,6 +13,7 @@ import ShopIcon from './ShopIcon';
 import SampleCampaign, { SampleInvitation } from './SampleCampaign';
 import { FavoritesProvider, useFavorites } from './Favorites';
 import { storefrontCategory, filterStorefront } from './lib/storefront-discovery.mjs';
+import { scentLinkState, scentPath } from './lib/scent-links.mjs';
 type BottleSize = keyof typeof shopPricing.sizes;
 const money = (amount: number) => `${amount.toLocaleString('en-US')} Ks`;
 
@@ -525,7 +526,7 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
   return <SafeAreaView style={s.detail}><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 35 }}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close order form" disabled={sending} onPress={close}><Text style={s.back}>‹ ပြန်သွားမယ် / ရေမွှေးပြောင်းရွေးမယ်</Text></Pressable>
     <View style={[s.detailVisual, { height: 180 }]}><Bottle p={p} /></View>
-    <Text style={s.eyebrow}>{p.id} · {p.family.toUpperCase()}</Text><Text style={s.detailTitle}>{p.name}</Text>
+    <Text style={s.eyebrow}>{p.id} · {p.family.toUpperCase()}</Text><Text accessibilityRole="header" style={s.detailTitle}>{p.name}</Text>
     <Text style={s.detailNotes}>{p.notes}</Text>{scentDescription ? <Text style={s.detailDescription}>{scentDescription}</Text> : null}
     <Text style={s.detailMeta}>{p.category} · {p.brand} · Inspired by {p.originalReference}</Text>
     <Text style={{ color: '#946D25', fontSize: 13, fontWeight: '700', marginTop: 26 }}>မှာယူရန် · {p.id} — {p.name}</Text>
@@ -554,8 +555,11 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
   </ScrollView></SafeAreaView>;
 }
 function StorefrontApp() {
-  const [tab, setTab] = useState<Tab>('home');
-  const [collection, setCollection] = useState<CollectionState>({ query: '', category: 'All', savedOnly: false });
+  const [incoming] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined'
+    ? scentLinkState(window.location.pathname, window.location.search)
+    : { detail: null, query: '' });
+  const [tab, setTab] = useState<Tab>(() => incoming.query ? 'discover' : 'home');
+  const [collection, setCollection] = useState<CollectionState>(() => ({ query: incoming.query, category: 'All', savedOnly: false }));
   const [advisorPrompt, setAdvisorPrompt] = useState('');
   const [promoOpen, setPromoOpen] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === promotionPath);
   const openPromotion = () => {
@@ -570,6 +574,12 @@ function StorefrontApp() {
   const ask = (prompt: string) => { setAdvisorPrompt(prompt); setTab('advisor'); };
   const navigate = (next: Tab) => { if (next === 'advisor') setAdvisorPrompt(''); setTab(next); };
   const [selected, setSelected] = useState<Product | null>(null);
+  const linkedProduct = products.find(p => p.id === incoming.detail);
+  const pickProduct = (p: Product) => {
+    const path = scentPath(p.id);
+    if (Platform.OS === 'web' && path) window.location.assign(path);
+    else setSelected(p);
+  };
   const [session, setSession] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   useEffect(() => {
@@ -589,10 +599,11 @@ function StorefrontApp() {
     return () => { active = false; subscription?.unsubscribe(); };
   }, []);
   if (promoOpen) return <PromotionOrder close={closePromotion} />;
+  if (linkedProduct) return <Detail p={linkedProduct} close={() => window.location.assign('/?q=' + encodeURIComponent(linkedProduct.id))} />;
   if (booting) return <SafeAreaView style={s.auth}><StatusBar style="dark" /></SafeAreaView>;
-  const screen = tab === 'home' ? <Home openPromotion={openPromotion} go={navigate} pick={setSelected} collection={collection} setCollection={setCollection} ask={ask} onApply={() => setSamplesOpen(true)} />
-    : tab === 'discover' ? <Discover pick={setSelected} collection={collection} setCollection={setCollection} />
-    : tab === 'advisor' ? <Advisor pick={setSelected} initialPrompt={advisorPrompt} />
+  const screen = tab === 'home' ? <Home openPromotion={openPromotion} go={navigate} pick={pickProduct} collection={collection} setCollection={setCollection} ask={ask} onApply={() => setSamplesOpen(true)} />
+    : tab === 'discover' ? <Discover pick={pickProduct} collection={collection} setCollection={setCollection} />
+    : tab === 'advisor' ? <Advisor pick={pickProduct} initialPrompt={advisorPrompt} />
     : !session ? <AuthScreen onAuth={setSession} /> : <Profile onSignOut={async () => { if (supabase) await supabase.auth.signOut(); await AsyncStorage.removeItem('@nova/local-session'); setTab('home'); setSelected(null); setSession(null); }} />;
   return <SafeAreaView style={s.app}><StatusBar style={tab === 'home' ? 'light' : 'dark'} />{screen}
     <View style={s.nav}>{([['home', 'home', 'Home'], ['discover', 'search', 'Discover'], ['advisor', null, 'AI Agent'], ['profile', 'profile', 'Profile']] as const).map(([key, icon, label]) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: tab === key }} onPress={() => navigate(key)} style={s.navItem}>{icon ? <ShopIcon name={icon} size={24} color={tab === key ? '#102B62' : '#6B7280'} filled={key === 'home' && tab === key} /> : <LivingNovaAgent size={28} compact />}<Text style={[s.navLabel, tab === key && s.navActive]}>{label}</Text><View style={[s.navIndicator, tab === key && s.navIndicatorActive]} /></Pressable>)}

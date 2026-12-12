@@ -2,14 +2,10 @@
   "buildCommand": "npm run typecheck && npm test && npm run build:web",
   "outputDirectory": "dist",
   "framework": null,
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "^/scent/(NV-(?:00[1-9]|0[12][0-9]|03[0-2]))/?$", "dest": "/scent/$1.html" },
+    { "src": "^/(?:scent|api)(?:/.*)?$", "status": 404, "dest": "/404.html" },
+    { "src": "^/.*$", "dest": "/index.html" }
   ]
 }
