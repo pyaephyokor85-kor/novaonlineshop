@@ -312,12 +312,16 @@ const apiEndpoint = (route: string) => {
   if (Platform.OS !== 'web' && !API_URL) throw new Error('Set EXPO_PUBLIC_API_URL to your API server address for the mobile app.');
   return `${API_URL}${route}`;
 };
+const advisorTagLabels: Record<string, string> = { fresh: 'လတ်ဆတ်', woody: 'သစ်သားနံ့', floral: 'ပန်းနံ့', sweet: 'ချိုနံ့', aquatic: 'ရေသင်းသင်းနံ့', citrus: 'သံပရာမျိုးရနံ့', spicy: 'နွေးစပ်', warm: 'နွေးနွေး', clean: 'သန့်သန့်', fruity: 'အသီးနံ့', gourmand: 'အချိုပွဲဆန်', aromatic: 'အပင်ရနံ့သင်းသင်း', amber: 'အမ်ဘာ', musk: 'မတ်စ်', vanilla: 'ဗနီလာ', office: 'ရုံးသုံး', daily: 'နေ့စဉ်သုံး', evening: 'ညနေခင်း', date: 'ချိန်းတွေ့', light: 'သင်းသင်းလေး', soft: 'နူးညံ့' };
+const advisorTag = (value: string) => advisorTagLabels[value.trim().normalize('NFKC').toLowerCase()] || value.trim();
+const advisorTags = (values: string[]) => [...new Set(values.map(advisorTag).filter(Boolean))];
+
 function ProfileMemory({ profile }: { profile: FragranceProfile }) {
-  const items = [...profile.favoriteFamilies, ...profile.preferredNotes].slice(0, 4);
-  return <View style={s.memoryCard}><View style={s.memoryTitleRow}><Text style={s.memoryTitle}>Your fragrance profile</Text><Text style={s.memorySpark}>✦</Text></View><Text style={s.memoryCopy}>{items.length ? 'NOVA is learning your scent signature.' : 'Chat with NOVA to start building your scent signature.'}</Text><View style={s.chipRow}>{items.map(item => <View style={s.chip} key={item}><Text style={s.chipText}>{item}</Text></View>)}</View>{profile.moods.length > 0 && <Text style={s.memoryMeta}>Mood: {profile.moods.slice(0, 2).join(' · ')}</Text>}</View>;
+  const items = advisorTags([...profile.favoriteFamilies, ...profile.preferredNotes]).slice(0, 4);
+  return <View style={s.memoryCard}><View style={s.memoryTitleRow}><Text style={s.memoryTitle}>သင်နှစ်သက်တဲ့ ရနံ့</Text><Text style={s.memorySpark}>✦</Text></View><Text style={s.memoryCopy}>{items.length ? 'သင်ပြောထားတဲ့ ရနံ့အကြိုက်တွေပါ။' : 'နှစ်သက်တဲ့ ရနံ့လေးကို NOVA ကို ပြောပြလို့ရပါတယ်။'}</Text><View style={s.chipRow}>{items.map(item => <View style={s.chip} key={item}><Text style={s.chipText}>{item}</Text></View>)}</View>{profile.moods.length > 0 && <Text style={s.memoryMeta}>ခံစားချက်: {advisorTags(profile.moods).slice(0, 2).join(' · ')}</Text>}</View>;
 }
 function RecommendationStrip({ items, pick }: { items: Recommendation[]; pick: (p: Product) => void }) {
-  return <View className="mt-1"><Text className="mb-2 text-[12px] font-bold tracking-[1.5px] text-nova-clay">CURATED FOR YOUR PROFILE</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pb-1">{items.filter(item => !item.blocked).slice(0, 3).map(item => <View key={item.id} className="w-40 rounded-2xl border border-[#E8DED1] bg-[#FFFDF9] p-3"><Text className="text-[12px] font-bold text-nova-ink">{item.name}</Text><Text className="mt-1 text-[12px] text-nova-clay">{item.family.join(' · ')}</Text><Text className="mt-2 text-[12px] leading-4 text-nova-muted">{item.matchedNotes.length ? `Matches ${item.matchedNotes.join(', ')}` : 'A balanced NOVA signature'}</Text>{item.seasonalMatches.length ? <Text className="mt-1 text-[12px] leading-4 text-[#A8754B]">Seasonal: {item.seasonalMatches.slice(0, 2).join(', ')}</Text> : null}{item.purchaseMatches > 0 ? <Text className="mt-1 text-[12px] leading-4 text-[#6D8B6F]">Based on your purchase history</Text> : null}<Text className="mt-2 text-[13px] font-bold text-nova-ink">{shopPricing.priceLabel}</Text><Pressable accessibilityRole="button" accessibilityLabel={`Open order form for ${item.id} ${item.name}`} onPress={() => { const product = products.find(p => p.id === item.id); if (product) pick(product); }} style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}><Text className="text-[13px] font-bold text-nova-ink">အော်ဒါဖောင်ဖွင့်မယ် →</Text></Pressable></View>)}</ScrollView></View>;
+  return <View className="mt-1"><Text className="mb-2 text-[12px] font-bold tracking-[1.5px] text-nova-clay">သင့်အတွက် ရွေးပေးထားတဲ့ ရနံ့</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pb-1">{items.filter(item => !item.blocked).slice(0, 3).map(item => <View key={item.id} className="w-40 rounded-2xl border border-[#E8DED1] bg-[#FFFDF9] p-3"><Text className="text-[12px] font-bold text-nova-ink">{item.id} · {products.find(p => p.id === item.id)?.name || item.name}</Text><Text className="mt-1 text-[12px] text-nova-clay">{advisorTags(item.family).join(' · ')}</Text><Text className="mt-1 text-[12px] text-nova-muted">အနံ့ခံချိန် ၆ နာရီခန့်</Text><Text className="mt-2 text-[12px] leading-4 text-nova-muted">{item.matchedNotes.length ? `အကြိုက်နဲ့ ကိုက်တာ: ${advisorTags(item.matchedNotes).join('၊ ')}` : 'NOVA ရနံ့'}</Text>{item.seasonalMatches.length ? <Text className="mt-1 text-[12px] leading-4 text-[#A8754B]">ရာသီနဲ့လိုက်ဖက်မှု: {advisorTags(item.seasonalMatches).slice(0, 2).join('၊ ')}</Text> : null}{item.purchaseMatches > 0 ? <Text className="mt-1 text-[12px] leading-4 text-[#6D8B6F]">အရင်ဝယ်ခဲ့တဲ့ ရနံ့တွေကို အခြေခံထားပါတယ်</Text> : null}<Text className="mt-2 text-[13px] font-bold text-nova-ink">{shopPricing.priceLabel}</Text><Pressable accessibilityRole="button" accessibilityLabel={`${item.id} အော်ဒါဖောင် ဖွင့်ရန်`} onPress={() => { const product = products.find(p => p.id === item.id); if (product) pick(product); }} style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}><Text className="text-[13px] font-bold text-nova-ink">အော်ဒါဖောင်ဖွင့်မယ် →</Text></Pressable></View>)}</ScrollView></View>;
 }
 // Validate only the response fields used by the client; never display raw error bodies.
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -334,19 +338,61 @@ const isAdvisorResponse = (value: unknown): value is { reply: string; profile?: 
   && (value.profile == null || isAdvisorProfile(value.profile))
   && (value.recommendations == null || (Array.isArray(value.recommendations) && value.recommendations.every(isAdvisorRecommendation)));
 
+const ADVISOR_HISTORY_LIMIT = 50;
+const advisorHistoryKey = (id: string) => `@nova/advisor-history/${id}`;
+const advisorGreeting: Message = { id: '1', from: 'nova', text: 'မင်္ဂလာပါ 😊 NOVA ပါ။ ဘာကူညီပေးရမလဲ။' };
+let advisorHistoryWrites: Promise<void> = Promise.resolve();
+const rememberAdvisorHistory = (id: string, messages: Message[]) => {
+  const value = JSON.stringify(messages.slice(-ADVISOR_HISTORY_LIMIT));
+  advisorHistoryWrites = advisorHistoryWrites.then(() => AsyncStorage.setItem(advisorHistoryKey(id), value)).catch(() => {});
+};
+const isStoredAdvisorMessage = (value: unknown): value is Message => isRecord(value)
+  && typeof value.id === 'string' && typeof value.text === 'string' && (value.from === 'nova' || value.from === 'user')
+  && (value.recommendations === undefined || (Array.isArray(value.recommendations) && value.recommendations.every(isAdvisorRecommendation)));
+
 function Advisor({ pick, initialPrompt = '' }: { pick: (p: Product) => void; initialPrompt?: string }) {
   const [input, setInput] = useState(initialPrompt); const [loading, setLoading] = useState(false); const [profile, setProfile] = useState<FragranceProfile>(emptyProfile); const [profileId, setProfileId] = useState(''); const [purchaseHistory, setPurchaseHistory] = useState<PurchaseHistory[]>([]);
-  const [messages, setMessages] = useState<Message[]>([{ id: '1', from: 'nova', text: 'မင်္ဂလာပါ ဘရို 😊 NOVA ပါ။ ဘာကူညီပေးရမလဲ။' }]);
-  useEffect(() => { getProfileId().then(async id => { setProfileId(id); try { if (isCloudUser(id)) { const cloud = await loadCloudProfile(id); setProfile(cloud || emptyProfile); } else { setProfile(await loadGuestProfile(id)); } } catch {} }); }, []);
+  const [messages, setMessages] = useState<Message[]>([advisorGreeting]);
+  const sending = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const id = await getProfileId();
+        await advisorHistoryWrites;
+        try {
+          const raw = await AsyncStorage.getItem(advisorHistoryKey(id));
+          const history: unknown = raw ? JSON.parse(raw) : null;
+          if (active && Array.isArray(history)) {
+            const restored = history.filter(isStoredAdvisorMessage).slice(-ADVISOR_HISTORY_LIMIT).map(message => message.id === advisorGreeting.id ? advisorGreeting : message);
+            if (restored.length) setMessages(restored);
+          }
+        } catch { /* Chat remains usable if local history is unavailable. */ }
+        if (!active) return;
+        setProfileId(id);
+        try {
+          const hydrated = isCloudUser(id) ? await loadCloudProfile(id) : await loadGuestProfile(id);
+          if (active && !sending.current) setProfile(hydrated || emptyProfile);
+        } catch { /* Chat remains usable without a saved profile. */ }
+      } catch { /* Storage may be unavailable. */ }
+    })();
+    return () => { active = false; };
+  }, []);
   useEffect(() => { if (isCloudUser(profileId)) loadCloudPurchases().then(setPurchaseHistory).catch(() => {}); }, [profileId]);
   const send = async () => {
     const text = input.trim();
-    if (!text || loading || !profileId) return;
-    const next = [...messages, { id: `${Date.now()}u`, from: 'user' as const, text }];
-    setMessages(next);
+    if (!text || sending.current || !profileId) return;
+    sending.current = true;
+    let next: Message[] = messages;
+    const append = (message: Message) => {
+      next = [...next, message].slice(-ADVISOR_HISTORY_LIMIT);
+      rememberAdvisorHistory(profileId, next);
+      setMessages(next);
+    };
+    append({ id: `${Date.now()}u`, from: 'user', text });
     setInput('');
     setLoading(true);
-    const showNotice = (notice: string) => setMessages(current => [...current, { id: `${Date.now()}e`, from: 'nova', text: notice }]);
+    const showNotice = (notice: string) => append({ id: `${Date.now()}e`, from: 'nova', text: notice });
     try {
       let endpoint: string;
       try { endpoint = apiEndpoint('/api/scent-advisor'); }
@@ -389,7 +435,7 @@ function Advisor({ pick, initialPrompt = '' }: { pick: (p: Product) => void; ini
       const { reply, recommendations } = data;
       // Show a valid reply and retain this session's profile before attempting persistence.
       setProfile(nextProfile);
-      setMessages(current => [...current, { id: `${Date.now()}n`, from: 'nova', text: reply, recommendations: recommendations || [] }]);
+      append({ id: `${Date.now()}n`, from: 'nova', text: reply, recommendations: recommendations || [] });
       if (isCloudUser(profileId)) {
         try { await saveCloudProfile(profileId, nextProfile); }
         catch { /* Do not discard a valid advisor reply on cloud sync failure. */ }
@@ -399,9 +445,9 @@ function Advisor({ pick, initialPrompt = '' }: { pick: (p: Product) => void; ini
           showNotice('အဖြေရရှိပါပြီ။ သို့သော် ရနံ့နှစ်သက်မှုကို ဤစက်တွင် မသိမ်းနိုင်ပါ။ နောက်တစ်ကြိမ် ဖွင့်လျှင် မမှတ်မိနိုင်ပါ။ [LOCAL_PROFILE_SAVE]');
         }
       }
-    } finally { setLoading(false); }
+    } finally { sending.current = false; setLoading(false); }
   };
-  return <SafeAreaView style={s.advisor}><View style={s.advisorHead}><View style={s.agentHeaderIdentity}><LivingNovaAgent size={48} thinking={loading} /><View><Text style={s.eyebrow}>NOVA INTELLIGENCE</Text><Text style={s.heading}>NOVA AI Agent</Text></View></View><Text style={s.online}>{loading ? 'THINKING…' : 'NOVA AI'}</Text></View><ScrollView contentContainerStyle={s.chat}><ProfileMemory profile={profile} />{messages.map(m => <View key={m.id} style={m.from === 'nova' ? s.agentMessageRow : s.customerMessageRow}>{m.from === 'nova' ? <Image source={require('./assets/nova-ai-robot.jpg')} style={s.agentAvatar} resizeMode="contain" accessibilityLabel="NOVA AI Agent" /> : null}<View style={[s.bubble, m.from === 'user' && s.userBubble, m.from === 'nova' && s.agentSpeechBubble]}><Text style={[s.bubbleText, m.from === 'user' && s.userText]}>{m.text}</Text>{m.recommendations?.length ? <RecommendationStrip items={m.recommendations} pick={pick} /> : null}</View></View>)}{loading && <View style={s.bubble}><Text style={s.bubbleText}>Learning your preferences…</Text></View>}</ScrollView><View style={s.composer}><TextInput value={input} onChangeText={setInput} accessibilityLabel="Message NOVA AI Agent" placeholder="ရနံ့အကြောင်း မေးလိုက်ပါ…" placeholderTextColor="#9C968D" style={s.input} onSubmitEditing={send} returnKeyType="send" editable={!loading}/><Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={loading || !input.trim() || !profileId} onPress={send} style={s.send}><Text style={s.sendText}>↑</Text></Pressable></View></SafeAreaView>;
+  return <SafeAreaView style={s.advisor}><View style={s.advisorHead}><View style={s.agentHeaderIdentity}><LivingNovaAgent size={48} thinking={loading} /><View><Text style={s.eyebrow}>NOVA ရနံ့အကြံပေး</Text><Text style={s.heading}>NOVA AI Agent</Text></View></View><Text style={s.online}>{loading ? 'စဉ်းစားနေပါတယ်…' : 'NOVA AI'}</Text></View><ScrollView contentContainerStyle={s.chat}><ProfileMemory profile={profile} />{messages.map(m => <View key={m.id} style={m.from === 'nova' ? s.agentMessageRow : s.customerMessageRow}>{m.from === 'nova' ? <Image source={require('./assets/nova-ai-robot.jpg')} style={s.agentAvatar} resizeMode="contain" accessibilityLabel="NOVA AI Agent" /> : null}<View style={[s.bubble, m.from === 'user' && s.userBubble, m.from === 'nova' && s.agentSpeechBubble]}><Text style={[s.bubbleText, m.from === 'user' && s.userText]}>{m.text}</Text>{m.recommendations?.length ? <RecommendationStrip items={m.recommendations} pick={pick} /> : null}</View></View>)}{loading && <View style={s.bubble}><Text style={s.bubbleText}>သင့်မေးခွန်းကို ဖြေနေပါတယ်…</Text></View>}</ScrollView><View style={s.composer}><TextInput value={input} onChangeText={setInput} accessibilityLabel="NOVA ကို စာပို့ရန်" placeholder="ရနံ့အကြောင်း မေးလိုက်ပါ…" placeholderTextColor="#9C968D" style={s.input} onSubmitEditing={send} returnKeyType="send" editable={!loading}/><Pressable accessibilityRole="button" accessibilityLabel="စာပို့ရန်" disabled={loading || !input.trim() || !profileId} onPress={send} style={s.send}><Text style={s.sendText}>↑</Text></Pressable></View></SafeAreaView>;
 }
 function AdminAccess() {
   return Platform.OS === 'web' ? <Pressable accessibilityRole="button" accessibilityLabel="Admin and staff login" onPress={() => window.location.assign('/admin')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, padding: 16, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E6DFD3', marginVertical: 18 }}><ShopIcon name="lock" size={22} /><View><Text style={{ color: '#102B62', fontSize: 16, fontWeight: '700' }}>Admin / Staff</Text><Text style={{ color: '#647084', fontSize: 14, marginTop: 3 }}>ဆိုင်စီမံခန့်ခွဲရန် ဝင်မယ်</Text></View></Pressable> : null;
