@@ -17,9 +17,10 @@ test('category tabs partition the entire master catalog into 16 men, 12 women, 4
   assert.equal(storefrontCategory('women'), 'Women');
 });
 test('search accepts NV code variations and case-insensitive multiword names', () => {
-  for (const query of ['NV-001','nv001','NV‑001','001','  blue   ESSENCE  ']) {
+  for (const query of ['NV-001','nv001','NV 001','NV‑001','001','  blue   ESSENCE  ']) {
     assert.deepEqual(filterStorefront(products,{query}).map(p=>p.id), ['NV-001']);
   }
+  for (const query of ['nv29','NV 029','029']) assert.deepEqual(filterStorefront(products,{query}).map(p=>p.id), ['NV-029']);
   assert.deepEqual(filterStorefront(products,{query:'midnight opium'}).map(p=>p.id), ['NV-002']);
   assert.equal(filterStorefront(products,{query:'no such scent'}).length, 0);
 });

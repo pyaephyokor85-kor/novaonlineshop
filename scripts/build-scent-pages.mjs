@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { SHOP_ORIGIN, scentPath } from '../lib/scent-links.mjs';
 
@@ -9,13 +9,17 @@ const prices = JSON.parse(await readFile(resolve(here, 'data/shop-pricing.json')
 const paths = catalog.map(p => scentPath(p.id));
 if (paths.length !== 32 || paths.includes(null) || new Set(paths).size !== 32) throw new Error('Expected 32 unique NOVA scent URLs');
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const metadata = ({ title, description, path }) => [
+const metadata = ({ title, description, path, image }) => [
   '<title>'+escape(title)+'</title>',
   '<meta name="description" content="'+escape(description)+'">',
   '<link rel="canonical" href="'+SHOP_ORIGIN+path+'">',
   '<meta property="og:title" content="'+escape(title)+'">',
   '<meta property="og:description" content="'+escape(description)+'">',
-  '<meta property="og:url" content="'+SHOP_ORIGIN+path+'">'
+  '<meta property="og:url" content="'+SHOP_ORIGIN+path+'">',
+  '<meta property="og:image" content="'+SHOP_ORIGIN+image+'">',
+  '<meta property="og:image:alt" content="'+escape(title)+'">',
+  '<meta name="twitter:card" content="summary_large_image">',
+  '<meta name="twitter:image" content="'+SHOP_ORIGIN+image+'">'
 ].join('\n');
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
   + ['/',...paths].map(path => '  <url><loc>'+SHOP_ORIGIN+path+'</loc></url>').join('\n')+'\n</urlset>\n';
@@ -34,14 +38,22 @@ if (process.argv.includes('--write-sitemap')) {
     .replace(/<div\s+id=["']root["']\s*>\s*<\/div>/i,()=>'<div id="root"><main style="max-width:720px;margin:24px auto;padding:16px;font:16px/1.6 system-ui;color:#102b62">'+body+'</main></div>');
   const homeTitle = 'NOVA Inspired Perfume | Online Shop';
   await mkdir(resolve(dist,'scent'),{recursive:true});
+  await mkdir(resolve(dist,'og','scent'),{recursive:true});
+  const homeImage = '/og/nova-perfume-set.png';
+  await copyFile(resolve(here,'assets','nova-perfume-set.png'),resolve(dist,'og','nova-perfume-set.png'));
+  const publicCatalog = catalog.map(({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours}) =>
+    ({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours,image:'/og/scent/'+id+'.jpg'}));
+  await writeFile(resolve(dist,'nova-catalog.json'),JSON.stringify(publicCatalog)+'\n');
   for (const [i,p] of catalog.entries()) {
+    const image = publicCatalog[i].image;
+    await copyFile(resolve(here,p.id+'.jpg'),resolve(dist,image.slice(1)));
     const title = p.id+' '+p.name+' | NOVA Inspired Perfume';
     const description = [p.familyLabel,p.bioMyanmar].filter(Boolean).join(' · ');
-    const body = '<p><a href="/">NOVA Online Shop</a></p><h1>'+escape(p.id+' '+p.name)+'</h1><p>'+escape(p.familyLabel)+'</p><p>'+escape(p.bioMyanmar)+'</p><p>'+escape(prices.priceLabel)+'</p><p><a href="/?q='+escape(p.id)+'">ဆိုင်မှာ ရနံ့ရွေးရန်</a></p>';
-    await writeFile(resolve(dist,'scent',p.id+'.html'),attach({title,description,path:paths[i]},body));
+    const body = '<p><a href="/">NOVA Online Shop</a></p><h1>'+escape(p.id+' '+p.name)+'</h1><p>'+escape(p.familyLabel)+'</p><p>'+escape(p.bioMyanmar)+'</p><p>'+escape(prices.priceLabel)+'</p><p>အနံ့ခံချိန် '+escape(p.longevityHours.toLocaleString('my-MM-u-nu-mymr'))+' နာရီခန့်</p><p><a href="/?q='+escape(p.id)+'">ဆိုင်မှာ ရနံ့ရွေးရန်</a></p>';
+    await writeFile(resolve(dist,'scent',p.id+'.html'),attach({title,description,path:paths[i],image},body));
   }
   const index = '<h1>NOVA Inspired Perfume</h1><p>NOVA ရနံ့ ၃၂ မျိုး</p><ul>'+catalog.map((p,i)=>'<li><a href="'+paths[i]+'">'+escape(p.id+' '+p.name)+'</a></li>').join('')+'</ul>';
-  await writeFile(file,attach({title:homeTitle,description:'NOVA Inspired Perfume ရနံ့ ၃၂ မျိုးကို အွန်လိုင်းဆိုင်တွင် ကြည့်ရှုပါ။',path:'/'},index));
+  await writeFile(file,attach({title:homeTitle,description:'NOVA Inspired Perfume ရနံ့ ၃၂ မျိုးကို အွန်လိုင်းဆိုင်တွင် ကြည့်ရှုပါ။',path:'/',image:homeImage},index));
   await writeFile(resolve(dist,'404.html'),'<!doctype html><html lang="my"><meta charset="utf-8"><meta name="robots" content="noindex"><title>ရနံ့ မတွေ့ပါ | NOVA</title><h1>ရနံ့ မတွေ့ပါ</h1><p><a href="/">NOVA ဆိုင်သို့ ပြန်သွားရန်</a></p></html>\n');
   await writeFile(resolve(dist,'sitemap.xml'),sitemap);
 }

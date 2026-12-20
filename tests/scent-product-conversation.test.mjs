@@ -44,9 +44,9 @@ test('unknown SKU and unrelated intervening turns do not pick a stale product', 
   const intervening = await ask('ချိုလား',[chat('NV-028 က ဘယ်လိုအနံ့လဲ'),chat('ကျေးဇူးပါ')]);
   assert.doesNotMatch(intervening.reply,/Candy Love/);
 });
-test('Vanilla Gourmand correction and ambiguous Oud description', async () => {
+test('Vanilla Gourmand and corrected Fresh Aquatic descriptions', async () => {
   assert.match((await ask('NV-003 က ဘယ်လိုအနံ့လဲ')).reply,/ဗနီလာ/);
-  assert.match((await ask('NV-029 က ဘယ်လိုအနံ့လဲ')).reply,/အတည်မပြု/);
+  assert.match((await ask('NV-029 က ဘယ်လိုအနံ့လဲ')).reply,/Fresh Aquatic/);
 });
 test('after offering a lighter scent, office advice follows the actual offered scent', async () => {
   const question = chat('NV-028 က ဘယ်လိုအနံ့လဲ');

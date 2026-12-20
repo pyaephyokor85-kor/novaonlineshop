@@ -116,10 +116,10 @@ const server = http.createServer(async (req, res) => {
       return json(res, result.status, result.body);
     } catch (error) { return json(res, error.statusCode || 400, { error: error.message || 'Admin request failed.' }); }
   }
-  if (req.url === '/api/order-notification') {
+  if (printPath === '/api/order-notification') {
     try {
       const body = req.method === 'POST' ? await readBody(req) : {};
-      const result = await processOrderNotification({ method: req.method, body }, { catalogProducts });
+      const result = await processOrderNotification({ method: req.method, url: req.url, body }, { catalogProducts });
       return json(res, result.status, result.body);
     } catch (error) { return json(res, error.statusCode || 400, { error: error.message }); }
   }
