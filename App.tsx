@@ -9,6 +9,7 @@ import AdminRoute from './AdminRoute';
 import { StorefrontMediaProvider, useStorefrontMedia } from './StorefrontMedia';
 import { novaCatalog } from './data/nova-catalog';
 import shopPricing from './data/shop-pricing.json';
+import photoSnapshot from './data/nova-photo-snapshot.json';
 import ShopIcon from './ShopIcon';
 import SampleCampaign, { SampleInvitation } from './SampleCampaign';
 import { FavoritesProvider, useFavorites } from './Favorites';
@@ -52,45 +53,12 @@ const saveCloudProfile = async (userId: string, profile: FragranceProfile) => { 
 const loadCloudPurchases = async (): Promise<PurchaseHistory[]> => { if (!supabase) return []; const { data, error } = await supabase.from('fragrance_purchases').select('product_id,purchased_at,quantity,price').order('purchased_at', { ascending: false }); if (error) throw error; return (data || []).map(row => ({ productId: row.product_id, purchasedAt: row.purchased_at, quantity: row.quantity, price: row.price || undefined })); };
 
 const products: Product[] = novaCatalog.map(p => ({ ...p, family: p.familyLabel, notes: p.family.join(' · '), price: shopPricing.priceLabel, tag: storefrontCategory(p.category) }));
-const productImages: Record<string, any> = {
-  'NV-001': require('./NV-001.jpg'),
-  'NV-002': require('./NV-002.jpg'),
-  'NV-003': require('./NV-003.jpg'),
-  'NV-004': require('./NV-004.jpg'),
-  'NV-005': require('./NV-005.jpg'),
-  'NV-006': require('./NV-006.jpg'),
-  'NV-007': require('./NV-007.jpg'),
-  'NV-008': require('./NV-008.jpg'),
-  'NV-009': require('./NV-009.jpg'),
-  'NV-010': require('./NV-010.jpg'),
-  'NV-011': require('./NV-011.jpg'),
-  'NV-012': require('./NV-012.jpg'),
-  'NV-013': require('./NV-013.jpg'),
-  'NV-014': require('./NV-014.jpg'),
-  'NV-015': require('./NV-015.jpg'),
-  'NV-016': require('./NV-016.jpg'),
-  'NV-017': require('./NV-017.jpg'),
-  'NV-018': require('./NV-018.jpg'),
-  'NV-019': require('./NV-019.jpg'),
-  'NV-020': require('./NV-020.jpg'),
-  'NV-021': require('./NV-021.jpg'),
-  'NV-022': require('./NV-022.jpg'),
-  'NV-023': require('./NV-023.jpg'),
-  'NV-024': require('./NV-024.jpg'),
-  'NV-025': require('./NV-025.jpg'),
-  'NV-026': require('./NV-026.jpg'),
-  'NV-027': require('./NV-027.jpg'),
-  'NV-028': require('./NV-028.jpg'),
-  'NV-029': require('./NV-029.jpg'),
-  'NV-030': require('./NV-030.jpg'),
-  'NV-031': require('./NV-031.jpg'),
-  'NV-032': require('./NV-032.jpg'),
-};
+const productImages = photoSnapshot as Record<string,string>;
 
 function Bottle({ p, small = false }: { p: Product; small?: boolean }) {
   const rows = useStorefrontMedia();
   const override = rows?.find(row => row.id === p.id && row.kind === 'product');
-  const source = override?.deleted || override?.enabled === false ? null : override?.image_url ? { uri: override.image_url } : productImages[p.id];
+  const source = override?.deleted || override?.enabled === false ? null : override?.image_url ? { uri: override.image_url } : productImages[p.id] ? {uri: productImages[p.id]} : null;
   if (source) return <View style={[s.bottleWrap, small && s.bottleWrapSmall]}><Image source={source} style={[s.productPhoto, small && s.productPhotoSmall]} resizeMode="contain" /></View>;
   return <View style={[s.bottleWrap, small && s.bottleWrapSmall]}><View style={[s.cap, { backgroundColor: p.accent }, small && s.capSmall]} /><View style={[s.bottle, { backgroundColor: p.color }, small && s.bottleSmall]}><View style={s.shine} /><Text style={[s.bottleMark, small && s.bottleMarkSmall]}>N</Text>{!small && <Text style={s.bottleWord}>NOVA</Text>}</View></View>;
 }
@@ -579,7 +547,7 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
     <View style={[s.detailVisual, { height: 180 }]}><Bottle p={p} /></View>
     <Text style={s.eyebrow}>{p.id} · {p.family.toUpperCase()}</Text><Text accessibilityRole="header" style={s.detailTitle}>{p.name}</Text>
     <Text style={s.detailNotes}>{wearLabel(p)}</Text>{scentDescription ? <Text style={s.detailDescription}>{scentDescription}</Text> : null}
-    <Text style={s.detailMeta}>{p.category} · {p.brand} · Inspired by {p.originalReference}</Text>
+    <Text style={s.detailMeta}>{p.category} · {p.family}</Text>
     <Text style={{ color: '#946D25', fontSize: 13, fontWeight: '700', marginTop: 26 }}>မှာယူရန် · {p.id} — {p.name}</Text>
     {promotion ? <Text style={s.detailDescription}>နှစ်ကူးလက်ဆောင် · 10ml တစ်ပုလင်း + 2ml နှစ်ပုလင်း</Text> : <>
     <Text style={s.detailDescription}>ရေမွှေးအားလုံး {shopPricing.priceLabel} ပါ။</Text>

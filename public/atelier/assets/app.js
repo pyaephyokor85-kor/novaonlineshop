@@ -8,14 +8,16 @@ let campaign = null;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const longevity = 'အနံ့ခံချိန် ၆ နာရီခန့်';
 const customerCategory = {'Men':'အမျိုးသား','Women':'အမျိုးသမီး','Unisex':'အားလုံးသုံးနိုင်'};
-const productImage = p => '/og/scent/NV-'+p.id+'.jpg';
+const mediaByCode = new Map();
+const missingPhoto = '/og/scent-unavailable.svg';
+const productImage = p => {const row=mediaByCode.get('NV-'+p.id);return row?.deleted||row?.enabled===false?missingPhoto:esc(row?.image_url||p.image||missingPhoto);};
 const codeQuery = value => {
  const match = String(value).trim().replace(/[၀-၉]/g, char => String('၀၁၂၃၄၅၆၇၈၉'.indexOf(char))).match(/^(?:nv[ -]*)?([0-9]{1,3})$/i);
  return match ? match[1].padStart(3,'0') : null;
 };
 function canonicalProduct(row){
  if(!row||!/^NV-\d{3}$/.test(row.code)||!['Men','Women','Unisex'].includes(row.category)||typeof row.name!=='string')return null;
- return {id:row.code.slice(3),name:row.name,category:row.category,family:row.scentType||row.familyLabel||'',bio:row.bioMyanmar||''};
+ return {id:row.code.slice(3),name:row.name,category:row.category,family:row.scentType||row.familyLabel||'',bio:row.bioMyanmar||'',image:row.image||missingPhoto};
 }
 function readStored(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 function persist(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Browsing works without persistence. */ } }
@@ -160,7 +162,9 @@ async function init(){
  $('#year').textContent=new Date().getFullYear();
  if(trialMode)$('#trial-notice').hidden=false;
  try{
-   const rows=await readJSON('/nova-catalog.json');
+   const [rows,media]=await Promise.all([readJSON('/nova-catalog.json'),readJSON('/api/storefront-media').catch(()=>({media:[]}))]);
+   for(const row of media.media||[])if(row?.kind==='product')mediaByCode.set(row.id,row);
+   renderBoard(media.media);
    if(!Array.isArray(rows))throw Error('Invalid catalog');
    const canonical=rows.map(canonicalProduct).filter(Boolean);
    if(canonical.length!==32||new Set(canonical.map(row=>row.id)).size!==32)throw Error('Incomplete catalog');
@@ -174,7 +178,7 @@ async function init(){
  }catch{$('#catalog-error').hidden=false;$('#show-all').hidden=true;}
 }
 init();
-readJSON('/api/storefront-media').then(data=>renderBoard(data.media)).catch(()=>{$('#live-board-items').textContent='ကြေညာချက်တွေ မဖွင့်နိုင်သေးပါ။ ခဏနေ ပြန်ကြည့်ပေးပါ။';});
+
 readJSON('/api/storefront-media?view=samples').then(data=>{
  campaign=data.campaign||null;
  if(campaign)$$('[data-sample-campaign]').forEach(node=>{node.hidden=false;});

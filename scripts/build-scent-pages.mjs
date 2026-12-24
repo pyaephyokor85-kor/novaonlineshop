@@ -5,10 +5,12 @@ import { SHOP_ORIGIN, scentPath } from '../lib/scent-links.mjs';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
 const catalog = JSON.parse(await readFile(resolve(here, 'data/nova-catalog.json'), 'utf8'));
+const photoSnapshot = JSON.parse(await readFile(resolve(here, 'data/nova-photo-snapshot.json'), 'utf8'));
 const prices = JSON.parse(await readFile(resolve(here, 'data/shop-pricing.json'), 'utf8'));
 const paths = catalog.map(p => scentPath(p.id));
 if (paths.length !== 32 || paths.includes(null) || new Set(paths).size !== 32) throw new Error('Expected 32 unique NOVA scent URLs');
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const absoluteImage = image => /^https:\/\//.test(image) ? image : SHOP_ORIGIN + image;
 const metadata = ({ title, description, path, image }) => [
   '<title>'+escape(title)+'</title>',
   '<meta name="description" content="'+escape(description)+'">',
@@ -16,10 +18,10 @@ const metadata = ({ title, description, path, image }) => [
   '<meta property="og:title" content="'+escape(title)+'">',
   '<meta property="og:description" content="'+escape(description)+'">',
   '<meta property="og:url" content="'+SHOP_ORIGIN+path+'">',
-  '<meta property="og:image" content="'+SHOP_ORIGIN+image+'">',
+  '<meta property="og:image" content="'+escape(absoluteImage(image))+'">',
   '<meta property="og:image:alt" content="'+escape(title)+'">',
   '<meta name="twitter:card" content="summary_large_image">',
-  '<meta name="twitter:image" content="'+SHOP_ORIGIN+image+'">'
+  '<meta name="twitter:image" content="'+escape(absoluteImage(image))+'">'
 ].join('\n');
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
   + ['/',...paths].map(path => '  <url><loc>'+SHOP_ORIGIN+path+'</loc></url>').join('\n')+'\n</urlset>\n';
@@ -38,15 +40,16 @@ if (process.argv.includes('--write-sitemap')) {
     .replace(/<div\s+id=["']root["']\s*>\s*<\/div>/i,()=>'<div id="root"><main style="max-width:720px;margin:24px auto;padding:16px;font:16px/1.6 system-ui;color:#102b62">'+body+'</main></div>');
   const homeTitle = 'NOVA Inspired Perfume | Online Shop';
   await mkdir(resolve(dist,'scent'),{recursive:true});
-  await mkdir(resolve(dist,'og','scent'),{recursive:true});
+  await mkdir(resolve(dist,'og'),{recursive:true});
+  await copyFile(resolve(here,'assets','new-year-gift.jpg'),resolve(dist,'og','new-year-gift.jpg'));
   const homeImage = '/og/nova-perfume-set.png';
   await copyFile(resolve(here,'assets','nova-perfume-set.png'),resolve(dist,'og','nova-perfume-set.png'));
   const publicCatalog = catalog.map(({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours}) =>
-    ({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours,image:'/og/scent/'+id+'.jpg'}));
+    ({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours,image:photoSnapshot[id]}));
   await writeFile(resolve(dist,'nova-catalog.json'),JSON.stringify(publicCatalog)+'\n');
   for (const [i,p] of catalog.entries()) {
-    const image = publicCatalog[i].image;
-    await copyFile(resolve(here,p.id+'.jpg'),resolve(dist,image.slice(1)));
+    // Preview metadata uses the public owner-approved image; production has a live resolver for future Admin updates.
+    const image = process.env.VERCEL_ENV === 'preview' ? publicCatalog[i].image : '/og/scent/'+p.id+'.jpg';
     const title = p.id+' '+p.name+' | NOVA Inspired Perfume';
     const description = [p.familyLabel,p.bioMyanmar].filter(Boolean).join(' · ');
     const body = '<p><a href="/">NOVA Online Shop</a></p><h1>'+escape(p.id+' '+p.name)+'</h1><p>'+escape(p.familyLabel)+'</p><p>'+escape(p.bioMyanmar)+'</p><p>'+escape(prices.priceLabel)+'</p><p>အနံ့ခံချိန် '+escape(p.longevityHours.toLocaleString('my-MM-u-nu-mymr'))+' နာရီခန့်</p><p><a href="/?q='+escape(p.id)+'">ဆိုင်မှာ ရနံ့ရွေးရန်</a></p>';

@@ -3,9 +3,25 @@
   "outputDirectory": "dist",
   "framework": null,
   "routes": [
-    { "handle": "filesystem" },
-    { "src": "^/scent/(NV-(?:00[1-9]|0[12][0-9]|03[0-2]))/?$", "dest": "/scent/$1.html" },
-    { "src": "^/(?:scent|api)(?:/.*)?$", "status": 404, "dest": "/404.html" },
-    { "src": "^/.*$", "dest": "/index.html" }
+    {
+      "src": "^/og/scent/(NV-(?:00[1-9]|0[12][0-9]|03[0-2]))\\.jpg$",
+      "dest": "/api/storefront-media?view=product-image&code=$1"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/scent/(NV-(?:00[1-9]|0[12][0-9]|03[0-2]))/?$",
+      "dest": "/scent/$1.html"
+    },
+    {
+      "src": "^/(?:scent|api)(?:/.*)?$",
+      "status": 404,
+      "dest": "/404.html"
+    },
+    {
+      "src": "^/.*$",
+      "dest": "/index.html"
+    }
   ]
 }

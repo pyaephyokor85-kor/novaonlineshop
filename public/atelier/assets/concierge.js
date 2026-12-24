@@ -16,7 +16,8 @@ if(typeof profileId!=='string'||!profileId.startsWith('guest-')){
  persist(identityKey,profileId);
 }
 const storedHistory=readStored(historyKey,[]);
-let history=Array.isArray(storedHistory)?storedHistory.filter(row=>row&&typeof row.text==='string'&&['nova','user'].includes(row.from)).slice(-50):[];
+const canonicalReply = text => text.replace(/(?:NV-001\s*[-·:—]?\s*)?(?:Blue|Bleu) de Chanel/gi,'NV-001 Blue Essence');
+let history=Array.isArray(storedHistory)?storedHistory.filter(row=>row&&typeof row.text==='string'&&['nova','user'].includes(row.from)).slice(-50).map(row=>row.from==='nova'?{...row,text:canonicalReply(row.text)}:row):[];
 let sending=false;
 const scrollEnd=()=>{log.scrollTop=log.scrollHeight;};
 function bubble(value, type = '') {
@@ -39,16 +40,17 @@ function setRecommendation(box,recommendations){
 function append(message){
  history=[...history,message].slice(-50);persist(historyKey,history);
  const bubbleEl=bubble(message.text,message.from==='user'?'mine':'');
- setRecommendation(bubbleEl,message.recommendations);scrollEnd();return bubbleEl;
+ setRecommendation(bubbleEl,message.recommendations);if(message.from==='nova')attachBoardLink(bubbleEl,message.text);scrollEnd();return bubbleEl;
 }
 function drawHistory(){
  log.replaceChildren();
  if(!history.length){bubble(greeting);return;}
  for(const entry of history){
    const box=bubble(entry.text,entry.from==='user'?'mine':'');
-   setRecommendation(box,entry.recommendations);
+   setRecommendation(box,entry.recommendations);if(entry.from==='nova')attachBoardLink(box,entry.text);
  }
 }
+function attachBoardLink(box,text){if(!/Live Board/i.test(text))return;const link=document.createElement('a');link.href='#live-board';link.textContent='Live Board ကြည့်မယ် →';link.onclick=()=>concierge.close();box.append(document.createElement('br'),link);}
 function drawProfile(){
  const tags=[...new Set([...profile.favoriteFamilies,...profile.preferredNotes])].slice(0,4);
  const out=$('#concierge-profile');
@@ -81,8 +83,8 @@ async function respond(value) {
    if(data.profile&&typeof data.profile==='object'){profile=cleanProfile(data.profile);persist(profileKey,profile);drawProfile();}
    pending.remove();
    const recommendations=Array.isArray(data.recommendations)?data.recommendations.filter(item=>item&&!item.blocked&&/^NV-\d{3}$/.test(item.id)).slice(0,1).map(({id})=>({id})):[];
-   const answer=append({id:Date.now()+'n',from:'nova',text:data.reply,recommendations});
-   if(/Live Board/i.test(data.reply)){const link=document.createElement('a');link.href='#live-board';link.textContent='Live Board ကြည့်မယ် →';link.onclick=()=>concierge.close();answer.append(document.createElement('br'),link);}
+   const answer=append({id:Date.now()+'n',from:'nova',text:canonicalReply(data.reply),recommendations});
+
  }catch{
    pending.remove();append({id:Date.now()+'e',from:'nova',text:'NOVA ရနံ့အကြံပေးနဲ့ အခု ချိတ်ဆက်လို့မရသေးပါဘူး။ ခဏနေ ပြန်မေးကြည့်ပါနော်။'});
  }finally{sending=false;chatSend.disabled=false;}
