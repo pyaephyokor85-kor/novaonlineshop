@@ -71,15 +71,31 @@ function renderPDP(id){
  $('#product-details').innerHTML=`<div class="pdp-layout"><div class="pdp-photo"><img src="${productImage(p)}" width="1122" height="1402" alt="${esc(p.name)}"></div><div class="pdp-info"><p class="eyebrow">NV-${p.id} · ${customerCategory[p.category]} · EAU DE PARFUM</p><h2 id="pdp-title">${esc(p.name)}</h2><p class="muted text-sm">${esc(p.family)}</p><p class="scent-wear">${longevity}</p>${p.bio?`<p class="pdp-description">${esc(p.bio)}</p>`:''}<p class="size-label" id="size-label">ပမာဏ ရွေးပါ</p><div class="size-options" role="group" aria-labelledby="size-label"><button data-size="10" aria-pressed="true">10ml</button><button data-size="30" aria-pressed="false">30ml</button><button disabled aria-label="50ml၊ မကြာမီလာမည်">50ml<small>မကြာမီ</small></button></div><p id="pdp-price" class="pdp-price">${money(price(10))}</p><button class="button button-dark pdp-add" data-pdp-add>ခြင်းထဲထည့်မယ်</button><button class="text-button pdp-bag" data-cart-open hidden>ခြင်းတောင်းကြည့်မယ် →</button><p class="scent-wear pdp-status" role="status"></p>${campaign?`<a class="tester-link" href="/?section=sample&amp;q=NV-${p.id}">2ml နမူနာ လျှောက်မယ် →</a>`:''}</div></div>`;
  openDialog('product-dialog');
 }
-function renderCheckout(){
+let checkoutQuote=null, checkoutSending=false;
+const cartItems = () => cart.map(line=>({product:{id:'NV-'+line.id},size:line.size+'ml',quantity:line.qty}));
+async function renderCheckout(){
  if(!cart.length){toast('ခြင်းတောင်းထဲမှာ ရနံ့ မရှိသေးပါ။');return;}
- $('#checkout-body').innerHTML=`<div class="checkout-grid"><form id="checkout-form" class="checkout-form"><h3>စမ်းသပ် အော်ဒါ</h3><p>ပစ္စည်းရောက်မှ ငွေချေမယ် (COD)</p><p class="payment-note">ဒီ Preview မှာ တကယ့်အော်ဒါနဲ့ ငွေပေးချေမှု မလုပ်ပါ။ ကိုယ်ရေးအချက်အလက် ထည့်စရာမလိုပါ။</p><button type="submit" class="button button-dark">အော်ဒါအနှစ်ချုပ် စမ်းကြည့်မယ်</button></form><aside class="summary-panel" aria-label="Order summary"><h3>သင်ရွေးထားတာ</h3>${cart.map(x=>{const p=getProduct(x.id);return `<div class="summary-line"><span>NV-${p.id} ${esc(p.name)}<br><small>${x.size}ml × ${x.qty} · ${longevity}</small></span><span>${money(price(x.size)*x.qty)}</span></div>`;}).join('')}<div class="summary-line summary-total"><span>ပစ္စည်းစုစုပေါင်း</span><span>${money(total())}</span></div><div class="summary-line"><span>ပို့ခ</span><span>အတည်ပြုချိန်တွင် သိရပါမယ်</span></div><p class="fine-print muted">ပြထားတဲ့ စုစုပေါင်းမှာ ပို့ခ မပါသေးပါ။</p></aside></div>`;
+ checkoutQuote=null;
+ $('#checkout-body').innerHTML='<p role="status">အော်ဒါအနှစ်ချုပ် စစ်ဆေးနေပါတယ်…</p>';
  openDialog('checkout-dialog');
+ let config={enabled:false,trial:false,promotion:false,discountPercent:0};
+ try {config=await readJSON('/api/order-notification?atelierCheckout=config');}catch{}
+ if(!$('#checkout-dialog').open)return;
+ const canSubmit=trialMode?config.trial===true:config.enabled===true;
+ const discount=Number(config.discountPercent||0);
+ if(!Number.isFinite(discount)||discount<0||discount>100){config.enabled=false;config.trial=false;}
+ const ok=canSubmit&&Number.isFinite(discount)&&discount>=0&&discount<=100;
+ const subtotal=total(), reduction=ok?Math.round(subtotal*discount/100):0, due=subtotal-reduction;
+ const gifts=config.promotion===true?cart.reduce((n,x)=>n+(x.size===10?2*x.qty:0),0):0;
+ checkoutQuote={enabled:ok,trial:trialMode,promotion:config.promotion===true,discountPercent:ok?discount:0,subtotal,total:due,items:cartItems()};
+ const fields=trialMode?'<p class="payment-note">အစမ်းအော်ဒါ · ကိုယ်ရေးအချက်အလက် မထည့်ပါနဲ့။ Telegram TEST အကြောင်းကြားစာ ပို့ပါမယ်၊ ပစ္စည်းမပို့ပါ။</p>':
+ '<label for="checkout-name">လက်ခံမည့်သူ အမည်</label><input id="checkout-name" name="customerName" autocomplete="name" maxlength="200" required><label for="checkout-phone">ဖုန်းနံပါတ်</label><input id="checkout-phone" name="phone" autocomplete="tel" type="tel" maxlength="80" required><label for="checkout-address">ပို့ဆောင်ရမည့် လိပ်စာ၊ မြို့နယ်</label><textarea id="checkout-address" name="address" autocomplete="street-address" maxlength="500" rows="3" required></textarea>';
+ $('#checkout-body').innerHTML=`<div class="checkout-grid"><form id="checkout-form" class="checkout-form"><h3>${trialMode?'စမ်းသပ်အော်ဒါ':'အော်ဒါတင်မယ်'}</h3><p>ပစ္စည်းရောက်မှ ငွေချေမယ် (COD)</p>${ok?fields+'<p class="payment-note">ပို့ခနှင့် ပို့ဆောင်ရက်ကို ဆိုင်မှ အတည်ပြုပေးပါမယ်။</p><button type="submit" class="button button-dark">အော်ဒါအတည်ပြုမယ်</button>':'<p class="payment-note">အော်ဒါစနစ် စမ်းသပ်နေဆဲဖြစ်ပါတယ်။ ဒီနေရာမှာ အော်ဒါ မတင်ရသေးပါ။</p><a class="button button-dark" href="https://novaonlineshop.vercel.app/" rel="noopener">လက်ရှိ NOVA ဆိုင်မှာ မှာယူရန်</a>'}<p role="status" id="checkout-result" aria-live="polite"></p></form><aside class="summary-panel" aria-label="Order summary"><h3>သင်ရွေးထားတာ</h3>${cart.map(x=>{const p=getProduct(x.id);return `<div class="summary-line"><span>NV-${p.id} ${esc(p.name)}<br><small>${x.size}ml × ${x.qty} · ${longevity}</small></span><span>${money(price(x.size)*x.qty)}</span></div>`;}).join('')}<div class="summary-line"><span>ပစ္စည်းစုစုပေါင်း</span><span>${money(subtotal)}</span></div>${reduction?'<div class="summary-line"><span>လျှော့ဈေး '+discount+'%</span><span>−'+money(reduction)+'</span></div>':''}${gifts?'<div class="summary-line"><span>New Year လက်ဆောင် · 2ml × '+gifts+'</span><span>အခမဲ့</span></div>':''}<div class="summary-line summary-total"><span>COD ပစ္စည်းတန်ဖိုး</span><span>${money(due)}</span></div><div class="summary-line"><span>ပို့ခ</span><span>အတည်ပြုချိန်တွင် သိရပါမယ်</span></div></aside></div>`;
 }
 function selectFilter(value){activeFilter=value;query='';$('#search-input').value='';$$('[data-filter]').forEach(b=>{const on=b.dataset.filter===value;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);});renderProducts();}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button,a');if(!b)return;
- if(b.dataset.close){closeDialog(b.dataset.close);return;}
+ if(b.dataset.close){if(checkoutSending&&b.dataset.close==='checkout-dialog')return;closeDialog(b.dataset.close);return;}
  if(b.hasAttribute('data-hide-toast')){$('#toast').hidden=true;return;}
  if(b.hasAttribute('data-cart-open')){closeDialog('product-dialog');$('#toast').hidden=true;renderCart();openDialog('cart-dialog');}
  if(b.dataset.product){if(b.closest('#concierge'))closeDialog('concierge');renderPDP(b.dataset.product);}
@@ -109,33 +125,36 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#search
 $('#search-form').addEventListener('submit',e=>{e.preventDefault();query=$('#search-input').value.trim();activeFilter='all';expanded=true;$$('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter==='all');b.setAttribute('aria-pressed',b.dataset.filter==='all');});renderProducts();$('#collection').scrollIntoView({behavior:'smooth'});});
 $('#show-all').addEventListener('click',()=>{expanded=true;renderProducts();toast('All 32 signature scents are ready to explore');});
 const trialMode=new URLSearchParams(location.search).has('trial');
-if(trialMode){
- const original=renderCheckout;
- renderCheckout=function(){original();const form=$('#checkout-form');if(!form)return;
- form.querySelector('.payment-note').textContent='COD စမ်းသပ်အော်ဒါပါ။ Telegram TEST အကြောင်းကြားစာ ပို့ပါမယ်။ ပစ္စည်းမပို့ပါနဲ့။';
- form.querySelector('button[type=submit]').textContent='Place test order';};
- document.addEventListener('submit',async e=>{if(e.target.id!=='checkout-form')return;e.preventDefault();e.stopImmediatePropagation();
- const form=e.target,btn=form.querySelector('button[type=submit]');if(btn.disabled)return;
- if(!cart.length)return;
- const items=cart.map(line=>({product:{id:'NV-'+line.id},size:line.size+'ml',quantity:line.qty}));
- btn.disabled=true;
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='checkout-form')return;
+ e.preventDefault();
+ if(checkoutSending||!checkoutQuote?.enabled||!e.target.reportValidity())return;
+ const form=e.target,btn=form.querySelector('button[type=submit]'),status=$('#checkout-result');
+ const quote=checkoutQuote;
+ if(JSON.stringify(cartItems())!==JSON.stringify(quote.items)){status.textContent='ခြင်းတောင်း ပြောင်းထားပါတယ်။ အနှစ်ချုပ်ပြန်ဖွင့်ပြီး စစ်ပါ။';return;}
+ const contact=quote.trial?{}:{customerName:form.elements.customerName.value.trim(),phone:form.elements.phone.value.trim(),address:form.elements.address.value.trim()};
+ checkoutSending=true;btn.disabled=true;status.textContent='အော်ဒါပို့နေပါတယ်…';
  try{
-   const storageKey='nova-atelier-cart-request:'+JSON.stringify(items);
-   let key=sessionStorage.getItem(storageKey);
-   if(!key){key=crypto.randomUUID();sessionStorage.setItem(storageKey,key);}
-   const response=await fetch('/api/order-notification?atelierTrial=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:key,customerName:'TEST ORDER — NOVA Atelier',phone:'TEST ONLY',address:'TEST ORDER · Do not deliver · ပို့ဆောင်ရန်မလိုပါ',items,paymentMethod:'COD'})});
+   // Keep a retry key for the exact basket/contact without persisting plaintext customer details.
+   const bytes=new TextEncoder().encode(JSON.stringify([quote.trial,quote.items,contact]));
+   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+   const retryKey='nova-atelier-order-key:'+hash;
+   let key;
+   try{key=sessionStorage.getItem(retryKey)||crypto.randomUUID();sessionStorage.setItem(retryKey,key);}catch{key=crypto.randomUUID();}
+   const payload={...contact,items:quote.items,idempotencyKey:key,paymentMethod:'COD',expectedTotal:quote.total,expectedDiscount:quote.discountPercent,promotion:quote.promotion};
+   const response=await fetch('/api/order-notification?atelierCheckout='+(quote.trial?'trial':'live'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    const receipt=await response.json();
-   if(!response.ok||!receipt.ok||!receipt.orderNumber)throw Error(receipt.error||'Unable to confirm the order.');
-   sessionStorage.removeItem(storageKey);
+   if(!response.ok||!receipt.ok||!receipt.orderNumber)throw Error(response.status===409?'ဈေးနှုန်း သို့မဟုတ် Stock ပြောင်းသွားပါတယ်။ အနှစ်ချုပ် ပြန်စစ်ပေးပါ။':'အော်ဒါအတည်ပြုချက် မရသေးပါ။ ဒီခြင်းတောင်းအတိုင်း ပြန်စမ်းပါ။');
+   try{sessionStorage.removeItem(retryKey);}catch{}
    cart=[];updateCart();
-   $('#checkout-body').innerHTML='<h3>Test order received</h3><p id="trial-number"></p><p id="trial-status"></p><a class="button button-dark" href="/admin?atelier=1">View in Admin →</a>';
-   $('#trial-number').textContent=receipt.orderNumber+' · '+money(receipt.total);
-   $('#trial-status').textContent=receipt.notificationSent?'Telegram accepted this notification.':receipt.duplicate?'Existing order recovered.':'Order saved. Telegram delivery unconfirmed.';
- }catch(error){form.querySelector('.payment-note').textContent=error.message;btn.disabled=false;}
- },true);
-}
-document.addEventListener('submit',e=>{if(e.target.id!=='checkout-form')return;e.preventDefault();if(!e.target.reportValidity())return;$('#checkout-body').innerHTML='<div class="checkout-done"><p class="eyebrow">YOUR CHECKOUT PREVIEW</p><h3>သင်ရွေးထားတာ is ready.</h3><p id="draft-detail"></p><p>No order was sent and no payment was made.</p><a class="button button-dark" href="https://novaonlineshop.vercel.app" target="_blank" rel="noopener">Continue at NOVA Online Shop</a><p class="fine-print">Your shopping bag is preserved here. Customer details are not saved.</p></div>';$('#checkout-dialog [data-close]').focus();$('#draft-detail').textContent=`${cart.reduce((s,x)=>s+x.qty,0)} item(s) · ${money(total())} · ပို့ခမပါ · COD`;});
-$$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});d.addEventListener('close',()=>{if(d.id==='checkout-dialog')$('#checkout-body').replaceChildren();});});
+   $('#checkout-body').innerHTML='<div class="checkout-done"><h3>'+ (quote.trial?'အစမ်းအော်ဒါ သိမ်းပြီး':'အော်ဒါလက်ခံရရှိပါပြီ') +'</h3><p id="receipt-order"></p><p id="receipt-total"></p><p>ပို့ခနှင့် ရောက်မည့်ရက်ကို ဆိုင်မှ အတည်ပြုပေးပါမယ်။</p><p id="receipt-status"></p></div>';
+   $('#receipt-order').textContent='Order ID: '+receipt.orderNumber;
+   $('#receipt-total').textContent='COD ပစ္စည်းတန်ဖိုး: '+money(receipt.total);
+   $('#receipt-status').textContent=quote.trial?(receipt.notificationSent?'Telegram TEST အကြောင်းကြားချက် ပို့ပြီး။':'သိမ်းပြီး၊ Telegram အခြေအနေ မအတည်ပြုရသေးပါ။'):'အော်ဒါနံပါတ်ကို မှတ်ထားပေးပါနော်။';
+ }catch(error){status.textContent=error instanceof Error?error.message:'အော်ဒါအတည်ပြုချက် မရသေးပါ၊ ပြန်စမ်းကြည့်ပါ။';btn.disabled=false;}
+ finally{checkoutSending=false;}
+});
+$$('dialog').forEach(d=>{d.addEventListener('cancel',e=>{if(checkoutSending&&d.id==='checkout-dialog')e.preventDefault();});d.addEventListener('click',e=>{if(e.target!==d||(checkoutSending&&d.id==='checkout-dialog'))return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});d.addEventListener('close',()=>{if(d.id==='checkout-dialog')$('#checkout-body').replaceChildren();});});
 async function readJSON(url){
  const response=await fetch(url,{headers:{Accept:'application/json'}});
  if(!response.ok)throw Error('Unavailable');

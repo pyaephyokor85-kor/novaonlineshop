@@ -38,3 +38,6 @@
 #story .story-copy p[lang="my"]{font-family:"Noto Sans Myanmar",Arial,sans-serif;font-size:1rem;line-height:1.95;margin-bottom:14px}
 #story .story-copy .text-link{display:inline-block;min-height:44px;margin-top:12px}
 @media(max-width:767px){#story{grid-template-columns:minmax(0,1fr);gap:24px;padding-bottom:80px}#search-form:not([hidden]){padding-inline:10px;gap:6px}}
+#checkout-form label{display:block;font-weight:700;margin:14px 0 6px;color:#142847;line-height:1.7}
+#checkout-form input,#checkout-form textarea{width:100%;min-width:0;padding:12px;border:1px solid #b9b2a4;border-radius:6px;background:#fff;color:#202020;font:inherit;min-height:44px}
+#checkout-result{padding:8px 0;color:#80583d;line-height:1.65}
