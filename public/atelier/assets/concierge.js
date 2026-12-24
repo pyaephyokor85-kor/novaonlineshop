@@ -16,7 +16,7 @@ if(typeof profileId!=='string'||!profileId.startsWith('guest-')){
  persist(identityKey,profileId);
 }
 const storedHistory=readStored(historyKey,[]);
-const canonicalReply = text => text.replace(/(?:NV-001\s*[-·:—]?\s*)?(?:Blue|Bleu) de Chanel/gi,'NV-001 Blue Essence');
+const canonicalReply = text => canonicalCustomerReply(text);
 let history=Array.isArray(storedHistory)?storedHistory.filter(row=>row&&typeof row.text==='string'&&['nova','user'].includes(row.from)).slice(-50).map(row=>row.from==='nova'?{...row,text:canonicalReply(row.text)}:row):[];
 let sending=false;
 const scrollEnd=()=>{log.scrollTop=log.scrollHeight;};
@@ -46,7 +46,7 @@ function drawHistory(){
  log.replaceChildren();
  if(!history.length){bubble(greeting);return;}
  for(const entry of history){
-   const box=bubble(entry.text,entry.from==='user'?'mine':'');
+   const box=bubble(entry.from==='nova'?canonicalReply(entry.text):entry.text,entry.from==='user'?'mine':'');
    setRecommendation(box,entry.recommendations);if(entry.from==='nova')attachBoardLink(box,entry.text);
  }
 }

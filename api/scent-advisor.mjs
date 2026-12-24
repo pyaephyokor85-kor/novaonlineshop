@@ -1,3 +1,4 @@
+import { canonicalCustomerReply } from '../lib/customer-labels.mjs';
 import { orderHow, selectedOrder, durationQuestion, pricesQuestion, requestContext, newRequest, audienceMatches, curatedScore, targetedReply } from '../lib/adviser-customer-intents.mjs';
 import { productConversation } from '../lib/product-advice.mjs';
 import catalogSource from '../data/nova-catalog.json' with { type: 'json' };
@@ -45,13 +46,14 @@ const scentText = product => fold([product.name, product.familyLabel, product.sc
 const canonical = value => Object.keys(QUERY_ALIASES).find(key => aliasesFor(key).includes(fold(value))) || fold(value);
 const compactName = value => fold(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // Original reference aliases can assist lookup internally but never belong in customer-facing answers.
-const referenceAliases = { 'NV-001': ['Blue de Chanel'] };
+const referenceAliases = { 'NV-001': ['Blue de Chanel','Chanel Bleu','Chanel Blue','ဘလူး ဒီ ရှနယ်','ဘလူး ဒီ ချန်နယ်'] };
 const referenceTerms = [...new Set(catalog.flatMap(p => [
   ...(p.brand ? [p.brand, ...p.brand.split(/[()]/).map(x=>x.trim()).filter(Boolean)] : []),
   ...(p.originalReference && compactName(p.originalReference).includes(' ') ? [p.originalReference] : []),
   ...(referenceAliases[p.id] || []),
 ]).map(compactName).filter(Boolean))].filter(x=>x.length>2);
 function containsExternalBrand(reply) {
+  if (canonicalCustomerReply(reply) !== reply) return true;
   let text = ' ' + compactName(reply) + ' ';
   for(const p of [...catalog].sort((a,b)=>b.name.length-a.name.length)) {
     const label=compactName(p.name);
@@ -343,6 +345,8 @@ export default async function handler(req, res) {
           else reply = reply.replace(selected.id + ' — ' + selected.name, exact);
         }
       }
+      reply = canonicalCustomerReply(reply);
+      if (containsExternalBrand(reply)) reply = selected ? canonicalName(selected) + '။ ' + (productAdvice[selected.id]?.scent || selected.familyLabel || '') : 'NOVA ရဲ့ ရနံ့နာမည်နဲ့ ကုဒ်ကိုပဲ ဖော်ပြပေးပါတယ်နော်။';
       return res.status(200).json({
         ...fields, reply: [reply.trim(), ...(includesDuration ? [] : [duration])].filter(Boolean).join('\n\n'),
         recommendations: (selected ? [selected] : []).map(product => ({
@@ -356,6 +360,13 @@ export default async function handler(req, res) {
     };
     const plain = (reply, recommendations = [], flags = {}) => finish({ reply, profile, recommendations, fallback: false, ...flags });
     const orderSteps = 'ရနံ့နဲ့ 10ml / 30ml ကိုရွေးပြီး ကတ်ကနေ မှာလို့ရပါတယ်။ အော်ဒါပုံစံမှာ ပို့ရမယ့်အချက်အလက်ကို ဖြည့်ပါ။ အိမ်ရောက်ငွေချေ (COD) ရပါတယ်။ ပို့ခနဲ့ ရောက်မယ့်ရက်ကို မှာယူချိန်မှာ အတည်ပြုပါ။ Viber 09668781312 သို့မဟုတ် Telegram @Nova_266 မှာလည်း NV code + size + အရေအတွက် ပို့ပြီး မေးလို့ရပါတယ်။';
+    const originalBrandQuestion = /မူရင်း|ဘယ်\s*(?:brand|ဘရန်း|အမှတ်တံဆိပ်)|(?:brand|inspired by|reference|designer)\s*(?:name|က|လဲ|လည်း|ဘာ)|(?:original|designer)\s+(?:brand|name|perfume)|(?:what|which)\s+(?:brand|designer)|inspired by what/iu;
+    if (!isOrder && originalBrandQuestion.test(message)) {
+      const ids = explicitLookup.ids.length ? explicitLookup.ids : [...conversationHistory].reverse().map(turn => lookup(turn.content || '').ids).find(ids => ids.length === 1) || [];
+      const product = ids.length === 1 ? catalog.find(p=>p.id===ids[0]) : null;
+      const label = product ? canonicalName(product) + '။ ' : '';
+      return plain(label + (isBurmese(message) ? 'NOVA ရဲ့ ကိုယ်ပိုင် ရနံ့အမည်နဲ့ ကုဒ်ကိုပဲ ဖော်ပြပေးပါတယ်နော်။' : 'We identify our fragrances by their NOVA names and codes.'),product?[product]:[]);
+    }
     if (isOrder) {
       if (explicitLookup.unknownSkus.length || explicitLookup.ids.length !== 1) return plain('မှာချင်တဲ့ ရနံ့ရဲ့ NV code တစ်ခုကို ပြန်ပြောပေးပါဦး။ မှားတဲ့ပစ္စည်း မရွေးမိအောင် စစ်ပေးမယ်။');
       const pick = catalog.find(p => p.id === explicitLookup.ids[0]);

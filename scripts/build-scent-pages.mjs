@@ -40,16 +40,20 @@ if (process.argv.includes('--write-sitemap')) {
     .replace(/<div\s+id=["']root["']\s*>\s*<\/div>/i,()=>'<div id="root"><main style="max-width:720px;margin:24px auto;padding:16px;font:16px/1.6 system-ui;color:#102b62">'+body+'</main></div>');
   const homeTitle = 'NOVA Inspired Perfume | Online Shop';
   await mkdir(resolve(dist,'scent'),{recursive:true});
+  const customerLabels = await readFile(resolve(here,'lib/customer-labels.mjs'),'utf8');
+  await writeFile(resolve(dist,'atelier','assets','customer-labels.js'),customerLabels.replace('export function canonicalCustomerReply','function canonicalCustomerReply'));
   await mkdir(resolve(dist,'og'),{recursive:true});
   await copyFile(resolve(here,'assets','new-year-gift.jpg'),resolve(dist,'og','new-year-gift.jpg'));
   const homeImage = '/og/nova-perfume-set.png';
   await copyFile(resolve(here,'assets','nova-perfume-set.png'),resolve(dist,'og','nova-perfume-set.png'));
+  const previewOrigin = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : SHOP_ORIGIN;
   const publicCatalog = catalog.map(({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours}) =>
-    ({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours,image:photoSnapshot[id]}));
+    ({id,code,name,category,family,familyLabel,scentType,bioMyanmar,longevityHours,image:id === 'NV-029' ? '/og/nv-029-fresh-aquatic.jpg' : photoSnapshot[id]}));
   await writeFile(resolve(dist,'nova-catalog.json'),JSON.stringify(publicCatalog)+'\n');
   for (const [i,p] of catalog.entries()) {
     // Preview metadata uses the public owner-approved image; production has a live resolver for future Admin updates.
-    const image = process.env.VERCEL_ENV === 'preview' ? publicCatalog[i].image : '/og/scent/'+p.id+'.jpg';
+    const previewPhoto = publicCatalog[i].image;
+    const image = process.env.VERCEL_ENV === 'preview' ? (previewPhoto.startsWith('/') ? previewOrigin+previewPhoto : previewPhoto) : '/og/scent/'+p.id+'.jpg';
     const title = p.id+' '+p.name+' | NOVA Inspired Perfume';
     const description = [p.familyLabel,p.bioMyanmar].filter(Boolean).join(' · ');
     const body = '<p><a href="/">NOVA Online Shop</a></p><h1>'+escape(p.id+' '+p.name)+'</h1><p>'+escape(p.familyLabel)+'</p><p>'+escape(p.bioMyanmar)+'</p><p>'+escape(prices.priceLabel)+'</p><p>အနံ့ခံချိန် '+escape(p.longevityHours.toLocaleString('my-MM-u-nu-mymr'))+' နာရီခန့်</p><p><a href="/?q='+escape(p.id)+'">ဆိုင်မှာ ရနံ့ရွေးရန်</a></p>';

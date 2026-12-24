@@ -24,3 +24,17 @@
 .toast{margin-block-end:56px}
 @media(max-width:570px){.card-bottom{flex-wrap:wrap;gap:4px}.footer-grid a,.footer-grid button{max-width:100%;overflow-wrap:anywhere}.atelier-bottom-nav{justify-content:space-around}.atelier-bottom-nav a,.atelier-bottom-nav button{padding-inline:4px}}
 .toast button,.pdp-bag{min-height:44px;padding:8px;margin-inline-start:6px;text-decoration:underline}
+
+/* Final customer QA: explicit three-column search; no overlapping controls or clipped Story. */
+#search-form:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(76px,auto) 44px;align-items:stretch;gap:8px;width:100%;max-width:900px;padding:12px 16px;box-sizing:border-box}
+#search-form[hidden]{display:none!important}
+#search-input{width:100%;min-width:0;max-width:100%;min-height:46px;padding:10px 9px;box-sizing:border-box;position:static}
+#search-form .search-submit{display:flex;align-items:center;justify-content:center;white-space:nowrap;min-width:76px;min-height:46px;padding:8px 10px;color:#fff8e5;background:#142847;border:1px solid #b59443;border-radius:4px;font-family:inherit;font-weight:600;font-size:14px;line-height:1.5}
+#search-close{width:44px;min-width:44px;height:46px;display:grid;place-items:center;position:static}
+#story{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;max-height:none;overflow:visible}
+#story .story-copy{width:100%;min-width:0;height:auto;max-height:none;overflow:visible;white-space:normal}
+#story .story-copy h2,#story .story-copy p{max-width:100%;overflow:visible;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;display:block;-webkit-line-clamp:unset}
+#story .story-copy h2{font-size:clamp(2.15rem,4.1vw,4.3rem);line-height:1.22}
+#story .story-copy p[lang="my"]{font-family:"Noto Sans Myanmar",Arial,sans-serif;font-size:1rem;line-height:1.95;margin-bottom:14px}
+#story .story-copy .text-link{display:inline-block;min-height:44px;margin-top:12px}
+@media(max-width:767px){#story{grid-template-columns:minmax(0,1fr);gap:24px;padding-bottom:80px}#search-form:not([hidden]){padding-inline:10px;gap:6px}}
