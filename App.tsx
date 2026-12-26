@@ -9,6 +9,8 @@ import AdminRoute from './AdminRoute';
 import { StorefrontMediaProvider, useStorefrontMedia } from './StorefrontMedia';
 import { novaCatalog } from './data/nova-catalog';
 import shopPricing from './data/shop-pricing.json';
+import photoSnapshot from './data/nova-photo-snapshot.json';
+import { canonicalCustomerReply } from './lib/customer-labels.mjs';
 import ShopIcon from './ShopIcon';
 import SampleCampaign, { SampleInvitation } from './SampleCampaign';
 import { FavoritesProvider, useFavorites } from './Favorites';
@@ -17,8 +19,8 @@ import { scentLinkState, scentPath } from './lib/scent-links.mjs';
 type BottleSize = keyof typeof shopPricing.sizes;
 const money = (amount: number) => `${amount.toLocaleString('en-US')} Ks`;
 
-type Tab = 'home' | 'discover' | 'advisor' | 'profile';
-type Product = { id: string; name: string; family: string; notes: string; price: string; color: string; accent: string; tag?: string; bioMyanmar?: string; originalReference?: string; brand?: string; category?: string; scentType?: string; tiktokCaption?: string; facebookPost?: string };
+type Tab = 'home' | 'discover' | 'advisor' | 'profile' | 'board';
+type Product = { id: string; name: string; family: string; notes: string; price: string; color: string; accent: string; tag?: string; bioMyanmar?: string; originalReference?: string; brand?: string; category?: string; scentType?: string; longevityHours: number; tiktokCaption?: string; facebookPost?: string };
 type PurchaseHistory = { productId: string; purchasedAt: string; quantity?: number; price?: string };
 type Recommendation = { id: string; name: string; family: string[]; notes: string[]; price: string; score: number; matchedFamilies: string[]; matchedNotes: string[]; seasonalMatches: string[]; purchaseMatches: number; blocked: boolean };
 type Message = { id: string; from: 'nova' | 'user'; text: string; recommendations?: Recommendation[] };
@@ -52,48 +54,16 @@ const saveCloudProfile = async (userId: string, profile: FragranceProfile) => { 
 const loadCloudPurchases = async (): Promise<PurchaseHistory[]> => { if (!supabase) return []; const { data, error } = await supabase.from('fragrance_purchases').select('product_id,purchased_at,quantity,price').order('purchased_at', { ascending: false }); if (error) throw error; return (data || []).map(row => ({ productId: row.product_id, purchasedAt: row.purchased_at, quantity: row.quantity, price: row.price || undefined })); };
 
 const products: Product[] = novaCatalog.map(p => ({ ...p, family: p.familyLabel, notes: p.family.join(' · '), price: shopPricing.priceLabel, tag: storefrontCategory(p.category) }));
-const productImages: Record<string, any> = {
-  'NV-001': require('./NV-001.jpg'),
-  'NV-002': require('./NV-002.jpg'),
-  'NV-003': require('./NV-003.jpg'),
-  'NV-004': require('./NV-004.jpg'),
-  'NV-005': require('./NV-005.jpg'),
-  'NV-006': require('./NV-006.jpg'),
-  'NV-007': require('./NV-007.jpg'),
-  'NV-008': require('./NV-008.jpg'),
-  'NV-009': require('./NV-009.jpg'),
-  'NV-010': require('./NV-010.jpg'),
-  'NV-011': require('./NV-011.jpg'),
-  'NV-012': require('./NV-012.jpg'),
-  'NV-013': require('./NV-013.jpg'),
-  'NV-014': require('./NV-014.jpg'),
-  'NV-015': require('./NV-015.jpg'),
-  'NV-016': require('./NV-016.jpg'),
-  'NV-017': require('./NV-017.jpg'),
-  'NV-018': require('./NV-018.jpg'),
-  'NV-019': require('./NV-019.jpg'),
-  'NV-020': require('./NV-020.jpg'),
-  'NV-021': require('./NV-021.jpg'),
-  'NV-022': require('./NV-022.jpg'),
-  'NV-023': require('./NV-023.jpg'),
-  'NV-024': require('./NV-024.jpg'),
-  'NV-025': require('./NV-025.jpg'),
-  'NV-026': require('./NV-026.jpg'),
-  'NV-027': require('./NV-027.jpg'),
-  'NV-028': require('./NV-028.jpg'),
-  'NV-029': require('./NV-029.jpg'),
-  'NV-030': require('./NV-030.jpg'),
-  'NV-031': require('./NV-031.jpg'),
-  'NV-032': require('./NV-032.jpg'),
-};
+const productImages = {...photoSnapshot, 'NV-029':'/og/nv-029-fresh-aquatic.jpg'} as Record<string,string>;
 
 function Bottle({ p, small = false }: { p: Product; small?: boolean }) {
   const rows = useStorefrontMedia();
   const override = rows?.find(row => row.id === p.id && row.kind === 'product');
-  const source = override?.deleted || override?.enabled === false ? null : override?.image_url ? { uri: override.image_url } : productImages[p.id];
+  const source = override?.deleted || override?.enabled === false ? null : override?.image_url ? { uri: override.image_url } : productImages[p.id] ? {uri: productImages[p.id]} : null;
   if (source) return <View style={[s.bottleWrap, small && s.bottleWrapSmall]}><Image source={source} style={[s.productPhoto, small && s.productPhotoSmall]} resizeMode="contain" /></View>;
   return <View style={[s.bottleWrap, small && s.bottleWrapSmall]}><View style={[s.cap, { backgroundColor: p.accent }, small && s.capSmall]} /><View style={[s.bottle, { backgroundColor: p.color }, small && s.bottleSmall]}><View style={s.shine} /><Text style={[s.bottleMark, small && s.bottleMarkSmall]}>N</Text>{!small && <Text style={s.bottleWord}>NOVA</Text>}</View></View>;
 }
+const wearLabel = (p: Product) => `အနံ့ခံချိန် ${p.longevityHours.toLocaleString('my-MM-u-nu-mymr')} နာရီခန့်`;
 function Card({ p, onPress }: { p: Product; onPress: () => void }) {
   const { width, fontScale } = useWindowDimensions();
   const favorites = useFavorites();
@@ -108,6 +78,7 @@ function Card({ p, onPress }: { p: Product; onPress: () => void }) {
         <Text style={s.productCode}>{p.id}</Text>
         <Text style={s.productName}>{p.name}</Text>
         <Text style={s.family}>{p.family}</Text>
+        <Text style={s.family}>{wearLabel(p)}</Text>
         <View style={s.priceLine}><Text style={s.price}>{money(shopPricing.sizes['10ml'])}</Text><Text style={s.cardSize}>10ml</Text></View>
         <Text style={s.alternatePrice}>30ml · {money(shopPricing.sizes['30ml'])}</Text>
       </View>
@@ -125,16 +96,17 @@ function BoardImage({ uri, label }: { uri: string; label: string }) {
   }, [uri]);
   return <Image source={{ uri }} resizeMode="contain" style={{ width: '100%', aspectRatio: ratio }} accessibilityLabel={label} />;
 }
-function LiveShowcase({ go }: { go: (t: Tab) => void }) {
+function LiveShowcase({ go, heading }: { go: (t: Tab) => void; heading?: boolean }) {
   const media = useStorefrontMedia();
   const [activeSlide, setActiveSlide] = useState(0);
-  const slides = (media || []).filter(row => row.kind === 'slide' && row.enabled && !row.deleted && row.image_url);
-  if (!slides.length) return null;
+  const slides = (media || []).filter(row => row.kind === 'slide' && row.enabled && !row.deleted && (row.image_url || row.title || row.description));
+  if (!slides.length) return heading ? <Text style={s.detailDescription}>{media === null ? 'ကြေညာချက်ကို လောလောဆယ် မဖတ်နိုင်သေးပါ။' : 'လက်ရှိ ကြေညာချက်အသစ် မရှိသေးပါ။'}</Text> : null;
   const index = activeSlide % slides.length;
   const slide = slides[index];
   return <View style={s.showcaseCard}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${slide.title}${slide.description ? '. ' + slide.description : ''}. ${slide.cta === 'advisor' ? 'Ask NOVA AI Agent' : 'Explore NOVA collection'}`} onPress={() => go(slide.cta)}>
-      <BoardImage key={slide.image_url} uri={slide.image_url!} label={slide.title} />
+      <>{slide.image_url ? <BoardImage key={slide.image_url} uri={slide.image_url} label={slide.title} /> : null}
+      {heading && <View style={{ padding: 14 }}><Text style={s.liveBoardTitle}>{slide.title}</Text><Text style={s.showcaseControlText}>{slide.description}</Text></View>}</>
     </Pressable>
     {slides.length > 1 ? <View style={s.showcaseControls}>
       <Pressable accessibilityRole="button" accessibilityLabel="Previous announcement" onPress={() => setActiveSlide((index + slides.length - 1) % slides.length)} style={s.showcaseControl}><Text style={s.showcaseControlText}>ယခင်ပုံ</Text></Pressable>
@@ -216,11 +188,12 @@ function LivingNovaAgent({ size = 92, thinking = false, compact = false }: { siz
 }
 
 const categories = ['All', 'Men', 'Women', 'Unisex'];
+const categoryLabel: Record<string, string> = { All: 'အားလုံး', Men: 'အမျိုးသား', Women: 'အမျိုးသမီး', Unisex: 'ကျားမမရွေး' };
 function CategoryTabs({ value, onChange }: { value: string; onChange: (category: string) => void }) {
-  return <View accessibilityRole="tablist" accessibilityLabel="Scent categories" style={s.categoryTabs}>{categories.map(category => <Pressable key={category} accessibilityRole="tab" accessibilityState={{ selected: value === category }} onPress={() => onChange(category)} style={[s.categoryTab, value === category && s.categoryTabActive]}><Text style={[s.categoryLabel, value === category && s.categoryLabelActive]}>{category}</Text></Pressable>)}</View>;
+  return <View accessibilityRole="tablist" accessibilityLabel="Scent categories" style={s.categoryTabs}>{categories.map(category => <Pressable key={category} accessibilityRole="tab" accessibilityState={{ selected: value === category }} onPress={() => onChange(category)} style={[s.categoryTab, value === category && s.categoryTabActive]}><Text style={[s.categoryLabel, value === category && s.categoryLabelActive]}>{categoryLabel[category]}</Text></Pressable>)}</View>;
 }
 function ScentSearch({ value, onChange, onSubmit, dark = false }: { value: string; onChange: (text: string) => void; onSubmit?: () => void; dark?: boolean }) {
-  return <View style={[s.scentSearch, dark && s.scentSearchDark]}><ShopIcon name="search" size={21} color="#657083" /><TextInput accessibilityLabel="Search scents by NV code, name or family" placeholder="Search your scent / NV code" placeholderTextColor="#727A86" value={value} onChangeText={onChange} onSubmitEditing={onSubmit} returnKeyType="search" autoCorrect={false} autoCapitalize="none" maxLength={100} style={s.scentSearchInput} />{value ? <Pressable accessibilityRole="button" accessibilityLabel="Clear scent search" onPress={() => onChange('')} style={s.clearSearch}><ShopIcon name="close" size={18} /></Pressable> : null}</View>;
+  return <View style={[s.scentSearch, dark && s.scentSearchDark]}><ShopIcon name="search" size={21} color="#657083" /><TextInput accessibilityLabel="Search scents by NV code, name or family" placeholder="ရနံ့အမည်၊ NV Code နဲ့ ရှာပါ" placeholderTextColor="#727A86" value={value} onChangeText={onChange} onSubmitEditing={onSubmit} returnKeyType="search" autoCorrect={false} autoCapitalize="none" maxLength={100} style={s.scentSearchInput} />{value ? <Pressable accessibilityRole="button" accessibilityLabel="Clear scent search" onPress={() => onChange('')} style={s.clearSearch}><ShopIcon name="close" size={18} /></Pressable> : null}</View>;
 }
 function EmptyScents({ reset }: { reset: () => void }) {
   return <View style={s.emptyScents}><Text style={s.emptyTitle}>ရနံ့ မတွေ့သေးပါ</Text><Text style={s.emptyCopy}>Search နဲ့ Category ကို ပြောင်းရွေးပါ။ Saved စာရင်းအတွက် ရနံ့ပေါ်က Heart ကို နှိပ်ထားနိုင်ပါတယ်။</Text><Pressable accessibilityRole="button" onPress={reset} style={s.emptyReset}><Text style={s.emptyResetText}>ရနံ့အားလုံး ပြန်ကြည့်မယ်</Text></Pressable></View>;
@@ -253,7 +226,7 @@ function PromotionOrder({ close }: { close: () => void }) {
   </ScrollView></SafeAreaView>;
 }
 
-function Home({ go, pick, collection, setCollection, ask, onApply, openPromotion }: { openPromotion: () => void; go: (t: Tab) => void; pick: (p: Product) => void; collection: CollectionState; setCollection: (state: CollectionState) => void; ask: (prompt: string) => void; onApply: () => void }) {
+function Home({ go, pick, collection, setCollection, ask, onApply, openPromotion, samplesAvailable }: { openPromotion: () => void; go: (t: Tab) => void; pick: (p: Product) => void; collection: CollectionState; setCollection: (state: CollectionState) => void; ask: (prompt: string) => void; onApply: () => void; samplesAvailable: boolean }) {
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.2;
   const favorites = useFavorites();
@@ -271,6 +244,7 @@ function Home({ go, pick, collection, setCollection, ask, onApply, openPromotion
       <ScentSearch dark value={collection.query} onChange={query => setCollection({ ...collection, query, category: query ? 'All' : collection.category })} onSubmit={() => go('discover')} />
     </View>
     <PromotionBanner open={openPromotion} />
+    <Pressable accessibilityRole="button" onPress={() => go('board')} style={s.boardButton}><Text style={s.boardButtonText}>Live Board · ဆိုင်ကြေညာချက်များ →</Text></Pressable>
     <LiveShowcase go={go} />
     <View style={s.homeContent}>
       <View style={[s.adviserCard, stack && s.adviserCardStack]}>
@@ -280,13 +254,13 @@ function Home({ go, pick, collection, setCollection, ask, onApply, openPromotion
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Ask NOVA AI Agent" onPress={() => ask('')} style={s.adviserCta}><Text style={s.adviserCtaText}>Ask NOVA</Text></Pressable>
       </View>
-      <SampleInvitation onPress={onApply} />
-      <View style={s.sectionHead}><Text style={s.sectionTitle}>Discover Scents</Text><Pressable accessibilityRole="button" accessibilityLabel="Show saved scents" accessibilityState={{ selected: collection.savedOnly }} onPress={() => setCollection({ ...collection, savedOnly: !collection.savedOnly })} style={[s.savedFilter, collection.savedOnly && s.savedFilterActive]}><ShopIcon name="heart" size={16} color="#A97A23" filled={collection.savedOnly} /><Text style={s.savedFilterText}>{favorites.ids.length}</Text></Pressable></View>
+      {samplesAvailable && <SampleInvitation onPress={onApply} />}
+      <View style={s.sectionHead}><Text style={s.sectionTitle}>ရနံ့များ ရှာဖွေမယ်</Text><Pressable accessibilityRole="button" accessibilityLabel="Show saved scents" accessibilityState={{ selected: collection.savedOnly }} onPress={() => setCollection({ ...collection, savedOnly: !collection.savedOnly })} style={[s.savedFilter, collection.savedOnly && s.savedFilterActive]}><ShopIcon name="heart" size={16} color="#A97A23" filled={collection.savedOnly} /><Text style={s.savedFilterText}>{favorites.ids.length}</Text></Pressable></View>
       <CategoryTabs value={collection.category} onChange={category => setCollection({ ...collection, category })} />
       {favorites.error ? <Text accessibilityRole="alert" style={s.storeNotice}>{favorites.error}</Text> : null}
-      {collection.query || collection.savedOnly ? <Text accessibilityLiveRegion="polite" style={s.resultCount}>{collection.savedOnly ? 'Saved on this device · ' : ''}{matches.length} scents</Text> : null}
+      {collection.query || collection.savedOnly ? <Text accessibilityLiveRegion="polite" style={s.resultCount}>{collection.savedOnly ? 'Saved on this device · ' : ''}{matches.length} မျိုး</Text> : null}
       <View style={s.grid}>{visible.map(p => <Card key={p.id} p={p} onPress={() => pick(p)} />)}</View>
-      {!matches.length ? <EmptyScents reset={reset} /> : visible.length < matches.length ? <Pressable accessibilityRole="button" accessibilityLabel={`View all ${matches.length} ${collection.category} scents`} onPress={() => go('discover')} style={s.viewCollection}><Text style={s.viewCollectionText}>View all {matches.length} scents</Text></Pressable> : null}
+      {!matches.length ? <EmptyScents reset={reset} /> : visible.length < matches.length ? <Pressable accessibilityRole="button" accessibilityLabel={`View all ${matches.length} ${collection.category} scents`} onPress={() => go('discover')} style={s.viewCollection}><Text style={s.viewCollectionText}>View all {matches.length} မျိုး</Text></Pressable> : null}
       <Text style={s.collectionFootnote}>NOVA Inspired Perfume · EDP</Text>
     </View>
   </ScrollView>;
@@ -298,11 +272,11 @@ function Discover({ pick, collection, setCollection }: { pick: (p: Product) => v
   const list: Product[] = filterStorefront(products, { ...collection, family, favoriteIds: favorites.ids });
   const reset = () => { setFamily('All'); setCollection({ query: '', category: 'All', savedOnly: false }); };
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.discoverPage} showsVerticalScrollIndicator={false}>
-    <Text style={s.collectionEyebrow}>THE NOVA COLLECTION</Text><View style={s.sectionHead}><Text style={s.discoverTitle}>Discover Scents</Text><Pressable accessibilityRole="button" accessibilityLabel="Show saved scents" accessibilityState={{ selected: collection.savedOnly }} onPress={() => setCollection({ ...collection, savedOnly: !collection.savedOnly })} style={[s.savedFilter, collection.savedOnly && s.savedFilterActive]}><ShopIcon name="heart" size={16} color="#A97A23" filled={collection.savedOnly} /><Text style={s.savedFilterText}>{favorites.ids.length}</Text></Pressable></View>
+    <Text style={s.collectionEyebrow}>NOVA ရနံ့များ</Text><View style={s.sectionHead}><Text style={s.discoverTitle}>ရနံ့များ ရှာဖွေမယ်</Text><Pressable accessibilityRole="button" accessibilityLabel="Show saved scents" accessibilityState={{ selected: collection.savedOnly }} onPress={() => setCollection({ ...collection, savedOnly: !collection.savedOnly })} style={[s.savedFilter, collection.savedOnly && s.savedFilterActive]}><ShopIcon name="heart" size={16} color="#A97A23" filled={collection.savedOnly} /><Text style={s.savedFilterText}>{favorites.ids.length}</Text></Pressable></View>
     <ScentSearch value={collection.query} onChange={query => setCollection({ ...collection, query })} />
     <CategoryTabs value={collection.category} onChange={category => setCollection({ ...collection, category })} />
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>{families.map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Filter ${value} scent families`} accessibilityState={{ selected: value === family }} onPress={() => setFamily(value)} style={[s.filter, value === family && s.filterOn]}><Text style={[s.filterText, value === family && s.filterTextOn]}>{value === 'All' ? 'All families' : value}</Text></Pressable>)}</ScrollView>
-    <Text accessibilityLiveRegion="polite" style={s.resultCount}>{collection.savedOnly ? 'Saved on this device · ' : ''}{list.length} scents</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.filters}>{families.map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Filter ${value} scent families`} accessibilityState={{ selected: value === family }} onPress={() => setFamily(value)} style={[s.filter, value === family && s.filterOn]}><Text style={[s.filterText, value === family && s.filterTextOn]}>{value === 'All' ? 'All families' : value}</Text></Pressable>)}</ScrollView>
+    <Text accessibilityLiveRegion="polite" style={s.resultCount}>{collection.savedOnly ? 'Saved on this device · ' : ''}{list.length} မျိုး</Text>
     {favorites.error ? <Text accessibilityRole="alert" style={s.storeNotice}>{favorites.error}</Text> : null}
     <View style={s.grid}>{list.map(p => <Card key={p.id} p={p} onPress={() => pick(p)} />)}</View>{!list.length ? <EmptyScents reset={reset} /> : null}
   </ScrollView>;
@@ -312,12 +286,16 @@ const apiEndpoint = (route: string) => {
   if (Platform.OS !== 'web' && !API_URL) throw new Error('Set EXPO_PUBLIC_API_URL to your API server address for the mobile app.');
   return `${API_URL}${route}`;
 };
+const advisorTagLabels: Record<string, string> = { fresh: 'လတ်ဆတ်', woody: 'သစ်သားနံ့', floral: 'ပန်းနံ့', sweet: 'ချိုနံ့', aquatic: 'ရေသင်းသင်းနံ့', citrus: 'သံပရာမျိုးရနံ့', spicy: 'နွေးစပ်', warm: 'နွေးနွေး', clean: 'သန့်သန့်', fruity: 'အသီးနံ့', gourmand: 'အချိုပွဲဆန်', aromatic: 'အပင်ရနံ့သင်းသင်း', amber: 'အမ်ဘာ', musk: 'မတ်စ်', vanilla: 'ဗနီလာ', office: 'ရုံးသုံး', daily: 'နေ့စဉ်သုံး', evening: 'ညနေခင်း', date: 'ချိန်းတွေ့', light: 'သင်းသင်းလေး', soft: 'နူးညံ့' };
+const advisorTag = (value: string) => advisorTagLabels[value.trim().normalize('NFKC').toLowerCase()] || value.trim();
+const advisorTags = (values: string[]) => [...new Set(values.map(advisorTag).filter(Boolean))];
+
 function ProfileMemory({ profile }: { profile: FragranceProfile }) {
-  const items = [...profile.favoriteFamilies, ...profile.preferredNotes].slice(0, 4);
-  return <View style={s.memoryCard}><View style={s.memoryTitleRow}><Text style={s.memoryTitle}>Your fragrance profile</Text><Text style={s.memorySpark}>✦</Text></View><Text style={s.memoryCopy}>{items.length ? 'NOVA is learning your scent signature.' : 'Chat with NOVA to start building your scent signature.'}</Text><View style={s.chipRow}>{items.map(item => <View style={s.chip} key={item}><Text style={s.chipText}>{item}</Text></View>)}</View>{profile.moods.length > 0 && <Text style={s.memoryMeta}>Mood: {profile.moods.slice(0, 2).join(' · ')}</Text>}</View>;
+  const items = advisorTags([...profile.favoriteFamilies, ...profile.preferredNotes]).slice(0, 4);
+  return <View style={s.memoryCard}><View style={s.memoryTitleRow}><Text style={s.memoryTitle}>သင်နှစ်သက်တဲ့ ရနံ့</Text><Text style={s.memorySpark}>✦</Text></View><Text style={s.memoryCopy}>{items.length ? 'သင်ပြောထားတဲ့ ရနံ့အကြိုက်တွေပါ။' : 'နှစ်သက်တဲ့ ရနံ့လေးကို NOVA ကို ပြောပြလို့ရပါတယ်။'}</Text><View style={s.chipRow}>{items.map(item => <View style={s.chip} key={item}><Text style={s.chipText}>{item}</Text></View>)}</View>{profile.moods.length > 0 && <Text style={s.memoryMeta}>ခံစားချက်: {advisorTags(profile.moods).slice(0, 2).join(' · ')}</Text>}</View>;
 }
 function RecommendationStrip({ items, pick }: { items: Recommendation[]; pick: (p: Product) => void }) {
-  return <View className="mt-1"><Text className="mb-2 text-[12px] font-bold tracking-[1.5px] text-nova-clay">CURATED FOR YOUR PROFILE</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pb-1">{items.filter(item => !item.blocked).slice(0, 3).map(item => <View key={item.id} className="w-40 rounded-2xl border border-[#E8DED1] bg-[#FFFDF9] p-3"><Text className="text-[12px] font-bold text-nova-ink">{item.name}</Text><Text className="mt-1 text-[12px] text-nova-clay">{item.family.join(' · ')}</Text><Text className="mt-2 text-[12px] leading-4 text-nova-muted">{item.matchedNotes.length ? `Matches ${item.matchedNotes.join(', ')}` : 'A balanced NOVA signature'}</Text>{item.seasonalMatches.length ? <Text className="mt-1 text-[12px] leading-4 text-[#A8754B]">Seasonal: {item.seasonalMatches.slice(0, 2).join(', ')}</Text> : null}{item.purchaseMatches > 0 ? <Text className="mt-1 text-[12px] leading-4 text-[#6D8B6F]">Based on your purchase history</Text> : null}<Text className="mt-2 text-[13px] font-bold text-nova-ink">{shopPricing.priceLabel}</Text><Pressable accessibilityRole="button" accessibilityLabel={`Open order form for ${item.id} ${item.name}`} onPress={() => { const product = products.find(p => p.id === item.id); if (product) pick(product); }} style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}><Text className="text-[13px] font-bold text-nova-ink">အော်ဒါဖောင်ဖွင့်မယ် →</Text></Pressable></View>)}</ScrollView></View>;
+  return <View className="mt-1"><Text className="mb-2 text-[12px] font-bold tracking-[1.5px] text-nova-clay">သင့်အတွက် ရွေးပေးထားတဲ့ ရနံ့</Text><View style={{ gap: 8 }}>{items.filter(item => !item.blocked && products.some(p => p.id === item.id)).slice(0, 1).map(item => <View key={item.id} className="w-full rounded-2xl border border-[#E8DED1] bg-[#FFFDF9] p-3"><Text className="text-[12px] font-bold text-nova-ink">{item.id} · {products.find(p => p.id === item.id)?.name || item.name}</Text><Text className="mt-1 text-[12px] text-nova-clay">{products.find(p => p.id === item.id)?.family}</Text><Text className="mt-1 text-[12px] text-nova-muted">အနံ့ခံချိန် ၆ နာရီခန့်</Text><Text className="mt-2 text-[12px] leading-4 text-nova-muted">{item.matchedNotes.length ? `အကြိုက်နဲ့ ကိုက်တာ: ${advisorTags(item.matchedNotes).join('၊ ')}` : 'NOVA ရနံ့'}</Text>{item.seasonalMatches.length ? <Text className="mt-1 text-[12px] leading-4 text-[#A8754B]">ရာသီနဲ့လိုက်ဖက်မှု: {advisorTags(item.seasonalMatches).slice(0, 2).join('၊ ')}</Text> : null}{item.purchaseMatches > 0 ? <Text className="mt-1 text-[12px] leading-4 text-[#6D8B6F]">အရင်ဝယ်ခဲ့တဲ့ ရနံ့တွေကို အခြေခံထားပါတယ်</Text> : null}<Text className="mt-2 text-[13px] font-bold text-nova-ink">{shopPricing.priceLabel}</Text><Pressable accessibilityRole="button" accessibilityLabel={`${item.id} အော်ဒါဖောင် ဖွင့်ရန်`} onPress={() => { const product = products.find(p => p.id === item.id); if (product) pick(product); }} style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}><Text className="text-[13px] font-bold text-nova-ink">အော်ဒါဖောင်ဖွင့်မယ် →</Text></Pressable></View>)}</View></View>;
 }
 // Validate only the response fields used by the client; never display raw error bodies.
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -334,19 +312,61 @@ const isAdvisorResponse = (value: unknown): value is { reply: string; profile?: 
   && (value.profile == null || isAdvisorProfile(value.profile))
   && (value.recommendations == null || (Array.isArray(value.recommendations) && value.recommendations.every(isAdvisorRecommendation)));
 
-function Advisor({ pick, initialPrompt = '' }: { pick: (p: Product) => void; initialPrompt?: string }) {
+const ADVISOR_HISTORY_LIMIT = 50;
+const advisorHistoryKey = (id: string) => `@nova/advisor-history/${id}`;
+const advisorGreeting: Message = { id: '1', from: 'nova', text: 'မင်္ဂလာပါ 😊 NOVA ပါ။ ဘယ်လိုရနံ့မျိုး ရှာနေလဲ၊ ကူညီပေးရမလား။' };
+let advisorHistoryWrites: Promise<void> = Promise.resolve();
+const rememberAdvisorHistory = (id: string, messages: Message[]) => {
+  const value = JSON.stringify(messages.slice(-ADVISOR_HISTORY_LIMIT));
+  advisorHistoryWrites = advisorHistoryWrites.then(() => AsyncStorage.setItem(advisorHistoryKey(id), value)).catch(() => {});
+};
+const isStoredAdvisorMessage = (value: unknown): value is Message => isRecord(value)
+  && typeof value.id === 'string' && typeof value.text === 'string' && (value.from === 'nova' || value.from === 'user')
+  && (value.recommendations === undefined || (Array.isArray(value.recommendations) && value.recommendations.every(isAdvisorRecommendation)));
+
+function Advisor({ pick, openBoard, initialPrompt = '' }: { pick: (p: Product) => void; openBoard: () => void; initialPrompt?: string }) {
   const [input, setInput] = useState(initialPrompt); const [loading, setLoading] = useState(false); const [profile, setProfile] = useState<FragranceProfile>(emptyProfile); const [profileId, setProfileId] = useState(''); const [purchaseHistory, setPurchaseHistory] = useState<PurchaseHistory[]>([]);
-  const [messages, setMessages] = useState<Message[]>([{ id: '1', from: 'nova', text: 'မင်္ဂလာပါ ဘရို 😊 NOVA ပါ။ ဘာကူညီပေးရမလဲ။' }]);
-  useEffect(() => { getProfileId().then(async id => { setProfileId(id); try { if (isCloudUser(id)) { const cloud = await loadCloudProfile(id); setProfile(cloud || emptyProfile); } else { setProfile(await loadGuestProfile(id)); } } catch {} }); }, []);
+  const [messages, setMessages] = useState<Message[]>([advisorGreeting]);
+  const sending = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const id = await getProfileId();
+        await advisorHistoryWrites;
+        try {
+          const raw = await AsyncStorage.getItem(advisorHistoryKey(id));
+          const history: unknown = raw ? JSON.parse(raw) : null;
+          if (active && Array.isArray(history)) {
+            const restored = history.filter(isStoredAdvisorMessage).slice(-ADVISOR_HISTORY_LIMIT).map(message => message.id === advisorGreeting.id ? advisorGreeting : message.from === 'nova' ? {...message,text:canonicalCustomerReply(message.text)} : message);
+            if (restored.length) setMessages(restored);
+          }
+        } catch { /* Chat remains usable if local history is unavailable. */ }
+        if (!active) return;
+        setProfileId(id);
+        try {
+          const hydrated = isCloudUser(id) ? await loadCloudProfile(id) : await loadGuestProfile(id);
+          if (active && !sending.current) setProfile(hydrated || emptyProfile);
+        } catch { /* Chat remains usable without a saved profile. */ }
+      } catch { /* Storage may be unavailable. */ }
+    })();
+    return () => { active = false; };
+  }, []);
   useEffect(() => { if (isCloudUser(profileId)) loadCloudPurchases().then(setPurchaseHistory).catch(() => {}); }, [profileId]);
   const send = async () => {
     const text = input.trim();
-    if (!text || loading || !profileId) return;
-    const next = [...messages, { id: `${Date.now()}u`, from: 'user' as const, text }];
-    setMessages(next);
+    if (!text || sending.current || !profileId) return;
+    sending.current = true;
+    let next: Message[] = messages;
+    const append = (message: Message) => {
+      next = [...next, message].slice(-ADVISOR_HISTORY_LIMIT);
+      rememberAdvisorHistory(profileId, next);
+      setMessages(next);
+    };
+    append({ id: `${Date.now()}u`, from: 'user', text });
     setInput('');
     setLoading(true);
-    const showNotice = (notice: string) => setMessages(current => [...current, { id: `${Date.now()}e`, from: 'nova', text: notice }]);
+    const showNotice = (notice: string) => append({ id: `${Date.now()}e`, from: 'nova', text: notice });
     try {
       let endpoint: string;
       try { endpoint = apiEndpoint('/api/scent-advisor'); }
@@ -389,7 +409,7 @@ function Advisor({ pick, initialPrompt = '' }: { pick: (p: Product) => void; ini
       const { reply, recommendations } = data;
       // Show a valid reply and retain this session's profile before attempting persistence.
       setProfile(nextProfile);
-      setMessages(current => [...current, { id: `${Date.now()}n`, from: 'nova', text: reply, recommendations: recommendations || [] }]);
+      append({ id: `${Date.now()}n`, from: 'nova', text: canonicalCustomerReply(reply), recommendations: recommendations || [] });
       if (isCloudUser(profileId)) {
         try { await saveCloudProfile(profileId, nextProfile); }
         catch { /* Do not discard a valid advisor reply on cloud sync failure. */ }
@@ -399,12 +419,9 @@ function Advisor({ pick, initialPrompt = '' }: { pick: (p: Product) => void; ini
           showNotice('အဖြေရရှိပါပြီ။ သို့သော် ရနံ့နှစ်သက်မှုကို ဤစက်တွင် မသိမ်းနိုင်ပါ။ နောက်တစ်ကြိမ် ဖွင့်လျှင် မမှတ်မိနိုင်ပါ။ [LOCAL_PROFILE_SAVE]');
         }
       }
-    } finally { setLoading(false); }
+    } finally { sending.current = false; setLoading(false); }
   };
-  return <SafeAreaView style={s.advisor}><View style={s.advisorHead}><View style={s.agentHeaderIdentity}><LivingNovaAgent size={48} thinking={loading} /><View><Text style={s.eyebrow}>NOVA INTELLIGENCE</Text><Text style={s.heading}>NOVA AI Agent</Text></View></View><Text style={s.online}>{loading ? 'THINKING…' : 'NOVA AI'}</Text></View><ScrollView contentContainerStyle={s.chat}><ProfileMemory profile={profile} />{messages.map(m => <View key={m.id} style={m.from === 'nova' ? s.agentMessageRow : s.customerMessageRow}>{m.from === 'nova' ? <Image source={require('./assets/nova-ai-robot.jpg')} style={s.agentAvatar} resizeMode="contain" accessibilityLabel="NOVA AI Agent" /> : null}<View style={[s.bubble, m.from === 'user' && s.userBubble, m.from === 'nova' && s.agentSpeechBubble]}><Text style={[s.bubbleText, m.from === 'user' && s.userText]}>{m.text}</Text>{m.recommendations?.length ? <RecommendationStrip items={m.recommendations} pick={pick} /> : null}</View></View>)}{loading && <View style={s.bubble}><Text style={s.bubbleText}>Learning your preferences…</Text></View>}</ScrollView><View style={s.composer}><TextInput value={input} onChangeText={setInput} accessibilityLabel="Message NOVA AI Agent" placeholder="ရနံ့အကြောင်း မေးလိုက်ပါ…" placeholderTextColor="#9C968D" style={s.input} onSubmitEditing={send} returnKeyType="send" editable={!loading}/><Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={loading || !input.trim() || !profileId} onPress={send} style={s.send}><Text style={s.sendText}>↑</Text></Pressable></View></SafeAreaView>;
-}
-function AdminAccess() {
-  return Platform.OS === 'web' ? <Pressable accessibilityRole="button" accessibilityLabel="Admin and staff login" onPress={() => window.location.assign('/admin')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, padding: 16, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E6DFD3', marginVertical: 18 }}><ShopIcon name="lock" size={22} /><View><Text style={{ color: '#102B62', fontSize: 16, fontWeight: '700' }}>Admin / Staff</Text><Text style={{ color: '#647084', fontSize: 14, marginTop: 3 }}>ဆိုင်စီမံခန့်ခွဲရန် ဝင်မယ်</Text></View></Pressable> : null;
+  return <SafeAreaView style={s.advisor}><View style={s.advisorHead}><View style={s.agentHeaderIdentity}><LivingNovaAgent size={48} thinking={loading} /><View><Text style={s.eyebrow}>NOVA ရနံ့အကြံပေး</Text><Text style={s.heading}>NOVA AI Agent</Text></View></View><Text style={s.online}>{loading ? 'စဉ်းစားနေပါတယ်…' : 'NOVA AI'}</Text></View><ScrollView contentContainerStyle={s.chat}><ProfileMemory profile={profile} />{messages.map(m => <View key={m.id} style={m.from === 'nova' ? s.agentMessageRow : s.customerMessageRow}>{m.from === 'nova' ? <Image source={require('./assets/nova-ai-robot.jpg')} style={s.agentAvatar} resizeMode="contain" accessibilityLabel="NOVA AI Agent" /> : null}<View style={[s.bubble, m.from === 'user' && s.userBubble, m.from === 'nova' && s.agentSpeechBubble]}><Text style={[s.bubbleText, m.from === 'user' && s.userText]}>{m.from === 'nova' ? canonicalCustomerReply(m.text) : m.text}</Text>{m.from === 'nova' && /Live Board/.test(m.text) && <Pressable accessibilityRole="button" onPress={openBoard} style={s.boardButton}><Text style={s.boardButtonText}>Live Board ကြည့်မယ် →</Text></Pressable>}{m.recommendations?.length ? <RecommendationStrip items={m.recommendations} pick={pick} /> : null}</View></View>)}{loading && <View style={s.bubble}><Text style={s.bubbleText}>သင့်မေးခွန်းကို ဖြေနေပါတယ်…</Text></View>}</ScrollView><View style={s.composer}><TextInput value={input} onChangeText={setInput} accessibilityLabel="NOVA ကို စာပို့ရန်" placeholder="ရနံ့အကြောင်း မေးလိုက်ပါ…" placeholderTextColor="#9C968D" style={s.input} onSubmitEditing={send} returnKeyType="send" editable={!loading}/><Pressable accessibilityRole="button" accessibilityLabel="စာပို့ရန်" disabled={loading || !input.trim() || !profileId} onPress={send} style={s.send}><Text style={s.sendText}>↑</Text></Pressable></View></SafeAreaView>;
 }
 function Profile({ onSignOut }: { onSignOut: () => void }) {
   const [profile, setProfile] = useState<FragranceProfile>(emptyProfile);
@@ -419,15 +436,17 @@ function Profile({ onSignOut }: { onSignOut: () => void }) {
     }
   };
   useEffect(() => { getProfileId().then(async id => { try { if (isCloudUser(id)) setProfile((await loadCloudProfile(id)) || emptyProfile); else { setProfile(await loadGuestProfile(id)); } } catch {} }); }, []);
-  const groups = [['Favorite families', profile.favoriteFamilies], ['Preferred notes', profile.preferredNotes], ['Best for', profile.occasions], ['Avoids', profile.dislikes]] as const;
-  return <ScrollView contentContainerStyle={s.page}><View style={s.profileTop}><View style={s.largeAvatar}><Text style={s.largeAvatarText}>N</Text></View><Text style={s.profileName}>NOVA guest</Text><Text style={s.profileSub}>Your scent journey, remembered.</Text></View><View style={s.profileMemory}><Text style={s.profileMemoryKicker}>VIRTUAL FRAGRANCE PROFILE</Text><Text style={s.profileMemoryTitle}>A signature that evolves with you.</Text><Text style={s.profileMemoryCopy}>Every conversation helps NOVA understand your taste — privately and progressively.</Text></View>{groups.map(([label, values]) => <View key={label} style={s.profileRow}><Text style={s.profileRowLabel}>{label}</Text><Text style={s.profileRowValue}>{values.length ? values.join(' · ') : 'Not discovered yet'}</Text></View>)}
+  const families = advisorTags(profile.favoriteFamilies);
+  const notes = advisorTags(profile.preferredNotes).filter(note => !families.includes(note));
+  const groups = [['နှစ်သက်တဲ့ ရနံ့အုပ်စု', families], ...(notes.length ? [['နှစ်သက်တဲ့ ရနံ့', notes] as const] : []), ['သုံးလေ့ရှိတဲ့ အချိန်', advisorTags(profile.occasions)], ['မကြိုက်တဲ့ ရနံ့', advisorTags(profile.dislikes)]] as const;
+  return <ScrollView contentContainerStyle={s.page}><View style={s.profileTop}><View style={s.largeAvatar}><Text style={s.largeAvatarText}>N</Text></View><Text style={s.profileName}>NOVA ဧည့်သည်</Text><Text style={s.profileSub}>သင်ကြိုက်တဲ့ ရနံ့တွေကို ဒီမှာ ကြည့်နိုင်ပါတယ်။</Text></View><View style={s.profileMemory}><Text style={s.profileMemoryKicker}>သင့်ရနံ့ Profile</Text><Text style={s.profileMemoryTitle}>သင်နှစ်သက်တဲ့ ရနံ့များ</Text><Text style={s.profileMemoryCopy}>NOVA ကို သင့်ရနံ့အကြိုက် ပြောပြလို့ရပါတယ်။</Text></View>{groups.map(([label, values]) => <View key={label} style={s.profileRow}><Text style={s.profileRowLabel}>{label}</Text><Text style={s.profileRowValue}>{values.length ? values.join(' · ') : 'မသတ်မှတ်ရသေးပါ'}</Text></View>)}
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: supportOpen }}
       onPress={() => setSupportOpen(!supportOpen)}
       style={s.menu}
     >
-      <Text style={s.menuText}>◌  Help &amp; Support</Text>
+      <Text style={s.menuText}>◌  ဆိုင်နဲ့ ဆက်သွယ်မယ်</Text>
       <Text style={s.chevron}>{supportOpen ? '⌄' : '›'}</Text>
     </Pressable>
     {supportOpen && <>
@@ -435,13 +454,14 @@ function Profile({ onSignOut }: { onSignOut: () => void }) {
         <Text style={s.menuText}>Phone · 09668781312</Text><Text style={s.chevron}>›</Text>
       </Pressable>
       
+      <Pressable accessibilityRole="link" onPress={() => openSupport('viber://chat?number=%2B959668781312', '09668781312')} style={s.menu}><Text style={s.menuText}>Viber · 09668781312</Text><Text style={s.chevron}>›</Text></Pressable>
       <Pressable accessibilityRole="link" onPress={() => openSupport('https://t.me/Nova_266', '@Nova_266')} style={s.menu}>
         <Text style={s.menuText}>Telegram · @Nova_266</Text><Text style={s.chevron}>›</Text>
       </Pressable>
       {supportError ? <Text accessibilityRole="alert" style={s.profileSub}>{supportError}</Text> : null}
     </>}
-    <AdminAccess />
-    <Pressable onPress={onSignOut} style={s.menu}><Text style={[s.menuText, { color: '#A35F4B' }]}>↪  Sign out</Text><Text style={s.chevron}>›</Text></Pressable></ScrollView>;
+
+    <Pressable onPress={onSignOut} style={s.menu}><Text style={[s.menuText, { color: '#A35F4B' }]}>↪  ထွက်မယ်</Text><Text style={s.chevron}>›</Text></Pressable></ScrollView>;
 }
 function AuthScreen({ onAuth }: { onAuth: (session: string) => void }) {
   const [mode, setMode] = useState<'login' | 'signup'>('login'); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState('');
@@ -470,16 +490,16 @@ function AuthScreen({ onAuth }: { onAuth: (session: string) => void }) {
     try { const identity = await getProfileId(); await AsyncStorage.setItem('@nova/local-session', identity); onAuth(identity); }
     catch { setError('Unable to save your guest session. Please try again.'); }
   };
-  return <SafeAreaView className="flex-1 bg-nova-cream"><ScrollView contentContainerClassName="items-center px-7 pb-12 pt-14" showsVerticalScrollIndicator={false}><View className="h-16 w-16 items-center justify-center rounded-full bg-nova-ink shadow-lg"><Text className="text-3xl font-bold text-nova-gold">N</Text></View><Text className="mt-4 text-lg font-bold tracking-[6px] text-nova-ink">NOVA</Text><Text className="mt-2 text-center text-[15px] text-nova-clay">A more personal way to wear fragrance.</Text><View className="mt-9 w-full rounded-[24px] border border-[#EFE7DD] bg-nova-paper p-6 shadow-xl"><Text className="text-[25px] font-semibold text-nova-ink">{mode === 'login' ? 'Welcome back.' : 'Create your scent space.'}</Text><Text className="mt-2 text-sm leading-5 text-nova-muted">{mode === 'login' ? 'Continue your fragrance journey.' : 'Your preferences will shape every recommendation.'}</Text><TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#A39A91" keyboardType="email-address" autoCapitalize="none" className="mt-5 rounded-xl bg-[#F3EEE7] px-4 py-3.5 text-[15px] text-nova-ink"/><TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#A39A91" secureTextEntry className="mt-2 rounded-xl bg-[#F3EEE7] px-4 py-3.5 text-[15px] text-nova-ink"/><Pressable onPress={submit} disabled={submitting} className="mt-4 items-center rounded-xl bg-nova-ink py-4 active:opacity-80"><Text className="text-[15px] font-bold text-[#F7EEE3]">{submitting ? 'Please wait…' : mode === 'login' ? 'Log in  →' : 'Create account  →'}</Text></Pressable><View className="mt-5 flex-row justify-center"><Text className="text-sm text-nova-muted">{mode === 'login' ? 'New to NOVA?' : 'Already have an account?'}</Text><Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')}><Text className="text-sm font-bold text-nova-clay">{mode === 'login' ? ' Create account' : ' Log in'}</Text></Pressable></View></View>{error ? <Text className="mt-4 text-center text-[13px] leading-4 text-[#A35F4B]">{error}</Text> : null}<Pressable onPress={continueGuest}><Text className="mt-6 text-[15px] font-bold text-nova-clay">Continue as guest for now</Text></Pressable><Text className="mt-3 text-center text-[12px] text-[#B3ABA2]">Guest preferences stay on this device. Signed-in profiles sync when configured.</Text><AdminAccess /></ScrollView></SafeAreaView>;
+  return <SafeAreaView className="flex-1 bg-nova-cream"><ScrollView contentContainerClassName="items-center px-7 pb-12 pt-14" showsVerticalScrollIndicator={false}><View className="h-16 w-16 items-center justify-center rounded-full bg-nova-ink shadow-lg"><Text className="text-3xl font-bold text-nova-gold">N</Text></View><Text className="mt-4 text-lg font-bold tracking-[6px] text-nova-ink">NOVA</Text><Text className="mt-2 text-center text-[15px] text-nova-clay">A more personal way to wear fragrance.</Text><View className="mt-9 w-full rounded-[24px] border border-[#EFE7DD] bg-nova-paper p-6 shadow-xl"><Text className="text-[25px] font-semibold text-nova-ink">{mode === 'login' ? 'Welcome back.' : 'Create your scent space.'}</Text><Text className="mt-2 text-sm leading-5 text-nova-muted">{mode === 'login' ? 'Continue your fragrance journey.' : 'Your preferences will shape every recommendation.'}</Text><TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#A39A91" keyboardType="email-address" autoCapitalize="none" className="mt-5 rounded-xl bg-[#F3EEE7] px-4 py-3.5 text-[15px] text-nova-ink"/><TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#A39A91" secureTextEntry className="mt-2 rounded-xl bg-[#F3EEE7] px-4 py-3.5 text-[15px] text-nova-ink"/><Pressable onPress={submit} disabled={submitting} className="mt-4 items-center rounded-xl bg-nova-ink py-4 active:opacity-80"><Text className="text-[15px] font-bold text-[#F7EEE3]">{submitting ? 'Please wait…' : mode === 'login' ? 'Log in  →' : 'Create account  →'}</Text></Pressable><View className="mt-5 flex-row justify-center"><Text className="text-sm text-nova-muted">{mode === 'login' ? 'New to NOVA?' : 'Already have an account?'}</Text><Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')}><Text className="text-sm font-bold text-nova-clay">{mode === 'login' ? ' Create account' : ' Log in'}</Text></Pressable></View></View>{error ? <Text className="mt-4 text-center text-[13px] leading-4 text-[#A35F4B]">{error}</Text> : null}<Pressable onPress={continueGuest}><Text className="mt-6 text-[15px] font-bold text-nova-clay">Continue as guest for now</Text></Pressable><Text className="mt-3 text-center text-[12px] text-[#B3ABA2]">Guest preferences stay on this device. Signed-in profiles sync when configured.</Text></ScrollView></SafeAreaView>;
 }
 function Detail({ p, close, promotion = false }: { p: Product; close: () => void; promotion?: boolean }) {
-  const media = useStorefrontMedia();
-  const content = media?.find(row => row.kind === 'product' && row.id === p.id);
-  // Empty text means explicitly removed; null/absent retains the catalog copy.
-  const scentDescription = content?.scent_description ?? p.bioMyanmar ?? p.family;
+  const content = useStorefrontMedia()?.find(row => row.kind === 'product' && row.id === p.id);
+  // Correct known stale descriptions without removing the other approved NV profile copy.
+  const hasMasterCorrection = p.id === 'NV-029' || p.id === 'NV-032';
+  const scentDescription = (hasMasterCorrection ? null : content?.scent_description) ?? p.bioMyanmar ?? p.family;
   const [name, setName] = useState(''); const [phone, setPhone] = useState('');
   const [address, setAddress] = useState(''); const [quantity, setQuantity] = useState('1');
-  const [size, setSize] = useState<BottleSize | null>(promotion ? '10ml' : null);
+  const [size, setSize] = useState<BottleSize | null>('10ml');
   const [sending, setSending] = useState(false); const sendingRef = useRef(false);
   const [orderStatus, setOrderStatus] = useState('');
   const [discountOffer, setDiscountOffer] = useState({ enabled: false, percent: 0 });
@@ -517,7 +537,7 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
         setOrderStatus(`Order ${data.orderNumber} received. Subtotal ${money(Number(data.subtotal))}.${discountText} COD total ${money(Number(data.total))}.${notificationText}`);
       } else setOrderStatus('အော်ဒါတောင်းဆိုချက် ပို့ပြီးပါပြီ။ COD — အိမ်ရောက်ငွေချေပါ။');
       idempotencyKeyRef.current = '';
-      setName(''); setPhone(''); setAddress(''); setQuantity('1'); setSize(promotion ? '10ml' : null);
+      setName(''); setPhone(''); setAddress(''); setQuantity('1'); setSize('10ml');
     } catch {
       setOrderStatus('ပို့မှုအခြေအနေကို အတည်မပြုနိုင်သေးပါ။ ထပ်မပို့ခင် ဆိုင်နှင့် စစ်ဆေးပေးပါ။');
     } finally { sendingRef.current = false; setSending(false); }
@@ -527,8 +547,8 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
     <Pressable accessibilityRole="button" accessibilityLabel="Close order form" disabled={sending} onPress={close}><Text style={s.back}>‹ ပြန်သွားမယ် / ရေမွှေးပြောင်းရွေးမယ်</Text></Pressable>
     <View style={[s.detailVisual, { height: 180 }]}><Bottle p={p} /></View>
     <Text style={s.eyebrow}>{p.id} · {p.family.toUpperCase()}</Text><Text accessibilityRole="header" style={s.detailTitle}>{p.name}</Text>
-    <Text style={s.detailNotes}>{p.notes}</Text>{scentDescription ? <Text style={s.detailDescription}>{scentDescription}</Text> : null}
-    <Text style={s.detailMeta}>{p.category} · {p.brand} · Inspired by {p.originalReference}</Text>
+    <Text style={s.detailNotes}>{wearLabel(p)}</Text>{scentDescription ? <Text style={s.detailDescription}>{scentDescription}</Text> : null}
+    <Text style={s.detailMeta}>{p.category} · {p.family}</Text>
     <Text style={{ color: '#946D25', fontSize: 13, fontWeight: '700', marginTop: 26 }}>မှာယူရန် · {p.id} — {p.name}</Text>
     {promotion ? <Text style={s.detailDescription}>နှစ်ကူးလက်ဆောင် · 10ml တစ်ပုလင်း + 2ml နှစ်ပုလင်း</Text> : <>
     <Text style={s.detailDescription}>ရေမွှေးအားလုံး {shopPricing.priceLabel} ပါ။</Text>
@@ -537,10 +557,10 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
       {(Object.keys(shopPricing.sizes) as BottleSize[]).map(option => <Pressable key={option} disabled={sending} accessibilityRole="radio" accessibilityState={{ checked: size === option }} accessibilityLabel={`Choose ${option}`} onPress={() => setSize(option)} style={[field, { minHeight: 44, backgroundColor: size === option ? '#E8C977' : '#FFFDF9' }]}><Text>{option} — {money(shopPricing.sizes[option])}</Text></Pressable>)}
     </View>
     </>}
-    <TextInput accessibilityLabel="Quantity" editable={!sending} value={quantity} onChangeText={setQuantity} placeholder="အရေအတွက် (1–99)" keyboardType="number-pad" maxLength={3} style={field} />
-    <TextInput accessibilityLabel="Customer name" editable={!sending} value={name} onChangeText={setName} placeholder="မှာယူသူအမည်" autoComplete="name" maxLength={500} style={field} />
-    <TextInput accessibilityLabel="Phone number" editable={!sending} value={phone} onChangeText={setPhone} placeholder="ဆက်သွယ်ရန် ဖုန်းနံပါတ်" autoComplete="tel" keyboardType="phone-pad" maxLength={500} style={field} />
-    <TextInput accessibilityLabel="Delivery address" editable={!sending} value={address} onChangeText={setAddress} placeholder="ပို့ပေးရမယ့် လိပ်စာအပြည့်အစုံ" autoComplete="street-address" maxLength={500} multiline style={[field, { minHeight: 70, textAlignVertical: 'top' }]} />
+    <Text style={s.fieldLabel}>အရေအတွက်</Text><TextInput accessibilityLabel="Quantity" editable={!sending} value={quantity} onChangeText={setQuantity} placeholder="အရေအတွက် (1–99)" keyboardType="number-pad" maxLength={3} style={field} />
+    <Text style={s.fieldLabel}>မှာယူသူအမည်</Text><TextInput accessibilityLabel="Customer name" editable={!sending} value={name} onChangeText={setName} placeholder="မှာယူသူအမည်" autoComplete="name" maxLength={500} style={field} />
+    <Text style={s.fieldLabel}>ဖုန်းနံပါတ်</Text><TextInput accessibilityLabel="Phone number" editable={!sending} value={phone} onChangeText={setPhone} placeholder="ဆက်သွယ်ရန် ဖုန်းနံပါတ်" autoComplete="tel" keyboardType="phone-pad" maxLength={500} style={field} />
+    <Text style={s.fieldLabel}>ပို့ဆောင်ရန် လိပ်စာ</Text><TextInput accessibilityLabel="Delivery address" editable={!sending} value={address} onChangeText={setAddress} placeholder="ပို့ပေးရမယ့် လိပ်စာအပြည့်အစုံ" autoComplete="street-address" maxLength={500} multiline style={[field, { minHeight: 70, textAlignVertical: 'top' }]} />
     <View style={[field, { marginTop: 16 }]}>
       <Text>{p.id} — {p.name}</Text>
       {promotion && validQuantity && <Text>လက်ဆောင် · 2ml × {2 * amount} · အခမဲ့</Text>}
@@ -548,7 +568,7 @@ function Detail({ p, close, promotion = false }: { p: Product; close: () => void
       <Text style={{ marginTop: 8 }}>ကုန်ပစ္စည်းစုစုပေါင်း: {total === null ? '—' : money(total)}</Text>
       {discountPercent > 0 && discountAmount !== null ? <Text style={{ marginTop: 6, color: '#355F3C' }}>လျှော့ဈေး ({discountPercent}%): −{money(discountAmount)}</Text> : null}
       <Text accessibilityLiveRegion="polite" style={{ color: '#102B62', fontSize: 17, fontWeight: '700', marginTop: 8 }}>COD ပစ္စည်းစုစုပေါင်း: {codTotal === null ? '—' : money(codTotal)}</Text>
-      <Text style={{ marginTop: 8 }}>{shopPricing.paymentLabel}</Text>
+      <Text style={{ marginTop: 8 }}>ပို့ခ မပါသေးပါ။ ဆိုင်က အော်ဒါအတည်ပြုချိန်မှာ ပို့ခနဲ့ နောက်ဆုံးပေးရမယ့်ငွေကို ပြောပေးပါမယ်။</Text><Text style={{ marginTop: 8 }}>{shopPricing.paymentLabel}</Text>
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Send COD order request" onPress={submitOrder} disabled={sending} style={[s.add, { marginTop: 16, alignItems: 'center', opacity: sending ? 0.6 : 1 }]}><Text style={s.addText}>{sending ? 'အော်ဒါပို့နေပါတယ်…' : 'အော်ဒါအတည်ပြုမယ် →'}</Text></Pressable>
     {orderStatus ? <Text accessibilityRole="alert" style={{ color: '#80583D', marginTop: 12, lineHeight: 22 }}>{orderStatus}</Text> : null}
@@ -558,7 +578,8 @@ function StorefrontApp() {
   const [incoming] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined'
     ? scentLinkState(window.location.pathname, window.location.search)
     : { detail: null, query: '' });
-  const [tab, setTab] = useState<Tab>(() => incoming.query ? 'discover' : 'home');
+  const [section] = useState(() => Platform.OS === 'web' ? new URLSearchParams(window.location.search).get('section') : null);
+  const [tab, setTab] = useState<Tab>(() => incoming.query ? 'discover' : section === 'live-board' ? 'board' : 'home');
   const [collection, setCollection] = useState<CollectionState>(() => ({ query: incoming.query, category: 'All', savedOnly: false }));
   const [advisorPrompt, setAdvisorPrompt] = useState('');
   const [promoOpen, setPromoOpen] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === promotionPath);
@@ -571,8 +592,25 @@ function StorefrontApp() {
     else setPromoOpen(false);
   };
   const [samplesOpen, setSamplesOpen] = useState(false);
+  const [samplesAvailable, setSamplesAvailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const response = await fetch(apiEndpoint('/api/storefront-media?view=samples'));
+        const body = response.ok ? await response.json() : {};
+        if (active) setSamplesAvailable(Boolean(body.campaign));
+      } catch { if (active) setSamplesAvailable(false); }
+    };
+    void load();
+    const timer = setInterval(load, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+  useEffect(() => {
+    if (section === 'sample' && samplesAvailable) setSamplesOpen(true);
+  }, [section, samplesAvailable]);
   const ask = (prompt: string) => { setAdvisorPrompt(prompt); setTab('advisor'); };
-  const navigate = (next: Tab) => { if (next === 'advisor') setAdvisorPrompt(''); setTab(next); };
+  const navigate = (next: Tab) => { if (next === 'advisor') setAdvisorPrompt(''); if (next === 'home' && tab !== 'home') setCollection({ query: '', category: 'All', savedOnly: false }); setTab(next); };
   const [selected, setSelected] = useState<Product | null>(null);
   const linkedProduct = products.find(p => p.id === incoming.detail);
   const pickProduct = (p: Product) => {
@@ -601,12 +639,13 @@ function StorefrontApp() {
   if (promoOpen) return <PromotionOrder close={closePromotion} />;
   if (linkedProduct) return <Detail p={linkedProduct} close={() => window.location.assign('/?q=' + encodeURIComponent(linkedProduct.id))} />;
   if (booting) return <SafeAreaView style={s.auth}><StatusBar style="dark" /></SafeAreaView>;
-  const screen = tab === 'home' ? <Home openPromotion={openPromotion} go={navigate} pick={pickProduct} collection={collection} setCollection={setCollection} ask={ask} onApply={() => setSamplesOpen(true)} />
+  const screen = tab === 'home' ? <Home openPromotion={openPromotion} go={navigate} pick={pickProduct} collection={collection} setCollection={setCollection} ask={ask} samplesAvailable={samplesAvailable} onApply={() => setSamplesOpen(true)} />
     : tab === 'discover' ? <Discover pick={pickProduct} collection={collection} setCollection={setCollection} />
-    : tab === 'advisor' ? <Advisor pick={pickProduct} initialPrompt={advisorPrompt} />
+    : tab === 'advisor' ? <Advisor pick={pickProduct} openBoard={() => navigate('board')} initialPrompt={advisorPrompt} />
+    : tab === 'board' ? <ScrollView contentContainerStyle={s.homeContent}><Text accessibilityRole="header" style={s.heading}>Live Board · ဆိုင်ကြေညာချက်များ</Text><LiveShowcase go={navigate} heading /></ScrollView>
     : !session ? <AuthScreen onAuth={setSession} /> : <Profile onSignOut={async () => { if (supabase) await supabase.auth.signOut(); await AsyncStorage.removeItem('@nova/local-session'); setTab('home'); setSelected(null); setSession(null); }} />;
   return <SafeAreaView style={s.app}><StatusBar style={tab === 'home' ? 'light' : 'dark'} />{screen}
-    <View style={s.nav}>{([['home', 'home', 'Home'], ['discover', 'search', 'Discover'], ['advisor', null, 'AI Agent'], ['profile', 'profile', 'Profile']] as const).map(([key, icon, label]) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: tab === key }} onPress={() => navigate(key)} style={s.navItem}>{icon ? <ShopIcon name={icon} size={24} color={tab === key ? '#102B62' : '#6B7280'} filled={key === 'home' && tab === key} /> : <LivingNovaAgent size={28} compact />}<Text style={[s.navLabel, tab === key && s.navActive]}>{label}</Text><View style={[s.navIndicator, tab === key && s.navIndicatorActive]} /></Pressable>)}
+    <View style={s.nav}>{([['home', 'home', 'ပင်မ'], ['discover', 'search', 'ရနံ့များ'], ['advisor', null, 'အကြံပေး'], ['profile', 'profile', 'အကောင့်']] as const).map(([key, icon, label]) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: tab === key }} onPress={() => navigate(key)} style={s.navItem}>{icon ? <ShopIcon name={icon} size={24} color={tab === key ? '#102B62' : '#6B7280'} filled={key === 'home' && tab === key} /> : <LivingNovaAgent size={28} compact />}<Text style={[s.navLabel, tab === key && s.navActive]}>{label}</Text><View style={[s.navIndicator, tab === key && s.navIndicatorActive]} /></Pressable>)}
     </View>
     <Modal visible={samplesOpen} animationType="slide" onRequestClose={() => {}}>{samplesOpen ? <SampleCampaign close={() => setSamplesOpen(false)} /> : null}</Modal>
     <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => {}}>{selected ? <Detail key={selected.id} p={selected} close={() => setSelected(null)} /> : null}</Modal>
@@ -619,11 +658,16 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
+boardButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'center', backgroundColor: '#FFF6E7', borderRadius: 10, marginVertical: 8, marginHorizontal: 10 },
+boardButtonText: { color: '#102B62', fontWeight: '700' },
+liveBoardTitle: { color: '#FFF9ED', fontWeight: '700', marginBottom: 6 },
+fieldLabel: { color: '#102B62', fontWeight: '700', marginTop: 12 },
+
 homeHeader: { backgroundColor: '#0C1F43', paddingHorizontal: 16, paddingTop: 5, paddingBottom: 15 },
 scentSearch: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2DDD4', minHeight: 46, borderRadius: 25, paddingLeft: 15, paddingRight: 3, gap: 9 },
 scentSearchDark: { borderColor: '#FFFFFF' },
 scentSearchInput: { flex: 1, minWidth: 0, paddingVertical: 12, fontSize: 16, color: '#102B62' },
-clearSearch: { width: 42, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
+clearSearch: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 adviserTop: { flexDirection: 'row', alignItems: 'center' },
 adviserTopStack: { flexDirection: 'column', alignItems: 'stretch' },
 categoryTabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E2DDD4', marginBottom: 14 },

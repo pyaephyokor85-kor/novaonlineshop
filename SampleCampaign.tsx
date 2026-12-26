@@ -6,7 +6,7 @@ type Campaign = { month: string; revision: number; settings: { title: string; ru
 const endpoint = '/api/storefront-media?view=samples';
 const url = () => `${Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '')}${endpoint}`;
 export function SampleInvitation({ onPress }: { onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel="Apply free sample" onPress={onPress} style={s.invitation}><Text style={s.invitationTitle}>Apply free sample</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Apply free sample" onPress={onPress} style={s.invitation}><Text style={s.invitationTitle}>အခမဲ့ 2ml စမ်းသုံးရန်</Text></Pressable>;
 }
 export default function SampleCampaign({ close }: { close: () => void }) {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -43,7 +43,7 @@ export default function SampleCampaign({ close }: { close: () => void }) {
   const editable = !sending && !uncertain.current;
   return <SafeAreaView style={s.page}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close sample campaign" disabled={sending} onPress={close} style={s.back}><Text style={s.backText}>ပြန်သွားမယ်</Text></Pressable>
-    <Text style={s.kickerDark}>NOVA DISCOVERY CAMPAIGN</Text><Text style={s.heading}>Apply free sample</Text>
+    <Text style={s.kickerDark}>NOVA DISCOVERY CAMPAIGN</Text><Text style={s.heading}>အခမဲ့ 2ml စမ်းသုံးရန်</Text>
     {loading ? <Text style={s.copy}>Campaign ဖတ်နေပါတယ်…</Text> : success ? <View style={s.panel}><Text style={s.title}>လျှောက်လွှာ လက်ခံပြီးပါပြီ</Text><Text style={s.copy}>Campaign စည်းကမ်းအတိုင်း Admin က စစ်ဆေးပြီး ဆက်သွယ်ပါမယ်။ Tester ရရှိမှု အတည်ပြုချက် မဟုတ်သေးပါ။</Text><Text selectable style={s.copy}>Application ID: {success}</Text></View> : <>
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
       {!campaign ? <View style={s.panel}><Text style={s.title}>Campaign မကြာမီ စတင်ပါမည်</Text><Text style={s.copy}>ဒီလအတွက် လျှောက်လွှာ မဖွင့်ရသေးပါ။ လစဉ် အစီအစဉ်နဲ့ စည်းကမ်းတွေ မတူနိုင်လို့ ပြန်ဝင်ကြည့်ပေးပါ။</Text><Pressable accessibilityRole="button" onPress={load} style={s.button}><Text style={s.buttonText}>ပြန်စစ်မယ်</Text></Pressable></View> : <>
